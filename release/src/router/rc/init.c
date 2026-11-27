@@ -115,7 +115,9 @@
 
 #if defined(RTCONFIG_HND_ROUTER_AX_6756) || defined(RTCONFIG_HND_ROUTER_BE_4916)
 #include <bcm_flashutil.h>
+#if !defined(WIFI7_SDK_20250506)
 #include <bcm_hwdefs.h>
+#endif /* !defined(WIFI7_SDK_20250506) */
 #endif
 
 #ifdef RTCONFIG_OPENVPN
@@ -590,10 +592,10 @@ misc_ioctrl(void)
 #endif
 
 #ifdef HND_ROUTER
-#if (defined(TUFAX3000_V2) && !defined(TY6201PRO) && !defined(RGMA3062)) || defined(RTAXE7800) || defined(EBG19)
+#if defined(TUFAX3000_V2) || defined(RTAXE7800)
 			bcm53134_led_control(2);
 #endif
-#if (defined(TUFAX3000_V2) && !defined(TY6201PRO) && !defined(RGMA3062)) || defined(RTAXE7800) || defined(TUFAX5400_V2) || defined(RTAX5400) || defined(RTAX88U_PRO)
+#if defined(TUFAX3000_V2) || defined(RTAXE7800) || defined(TUFAX5400_V2) || defined(RTAX5400) || defined(RTAX88U_PRO) || defined(RTBE86U)
 #if defined(TUFAX3000_V2) || defined(RTAXE7800)
 			if (!nvram_get_int("wans_extwan"))
 #endif
@@ -22751,6 +22753,10 @@ NO_USB_CAP:
 	add_rc_support("tuf");
 #endif
 
+#ifdef RTCONFIG_PROART_UI
+	add_rc_support("proart");
+#endif
+
 #ifdef RTCONFIG_VISUALIZATION
 	add_rc_support("wifiradar");
 #endif
@@ -23392,6 +23398,12 @@ int init_nvram2(void)
 	amas_set_misc_info(MISC_INFO_RCSUPPORT, get_rcSupport_count(amas_rc_count, sizeof(amas_rc_count)));
 #endif /* AMAS */
 #endif /* CFGSYNC */
+#ifdef RTCONFIG_AMAS
+	nvram_unset("cp_restart");
+#ifdef RTCONFIG_AMAS_CHANNEL_PLAN
+	nvram_unset("cp_trigger");
+#endif
+#endif
 #if defined(RTCONFIG_WIFI_DRV_DISABLE) /* for IPQ40XX */
 	if (nvram_match("disableWifiDrv_fac", "1"))
 		nvram_set("lyra_disable_wifi_drv", "1");
@@ -23556,15 +23568,8 @@ int init_nvram2(void)
 	}
 #endif
 
-	/* 2024/12/25 stop asuscomm.cn service. reset values of ddns_enable_x and ddns_hostname_x if WWW.ASUS.COM.CN is used. */
-	if(!strcmp(nvram_safe_get("ddns_server_x"), "WWW.ASUS.COM.CN") || ( noasusddns() && !strcmp(nvram_safe_get("ddns_server_x"), "WWW.ASUS.COM"))){
-		nvram_set("ddns_enable_x", "0");
-		nvram_set("ddns_hostname_x", "");
-		nvram_set("ddns_server_x", "");
-		nvram_commit();
-	}
-
 	detect_vul_scan();
+	init_asus_pp_eula();
 
 	return 0;
 }  // end of init_nvram2
@@ -25255,6 +25260,9 @@ void config_format_compatibility_handler(void)
 	adjust_access_restrict_config();
 #if defined(RTCONFIG_VPN_FUSION)
 	adjust_vpnc_config();
+#if defined(RTCONFIG_MULTILAN_CFG)
+	adjust_sdn0_vpnc_idx();
+#endif
 #endif
 #if defined(RTCONFIG_NOTIFICATION_CENTER)
 	sync_nc_conf();
@@ -25588,7 +25596,9 @@ int init_main(int argc, char *argv[])
 		asm1042_upgrade(1);	// check whether upgrade firmware of ASM1042
 #endif
 		run_custom_script("init-start", 0, NULL, NULL);
-
+		setup_passwd();		// Re-apply now that jffs is up, in case of custom configs
+		use_custom_config("fstab", "/etc/fstab");
+		run_postconf("fstab", "/etc/fstab");
 		state = SIGUSR2;	/* START */
 
 #if !defined(RTCONFIG_BCMARM) || defined(RTCONFIG_HND_ROUTER)

@@ -5,6 +5,7 @@
 		<meta http-equiv="X-UA-Compatible" content="IE=Edge"/>
 		<meta name="viewport" content="width=device-width, target-densitydpi=device-dpi, initial-scale=1, user-scalable=no">
 		<title><#Web_Title#> - <#QIS_title#></title>
+		<link rel="stylesheet" href="./css/color-table.css">
 		<link rel="stylesheet" href="./mobile/css/jquery.mobile.css"></link>
 		<link rel="stylesheet" href="./mobile/css/qis.css"></link>
 		<link rel="stylesheet" href="./mobile/css/icon.css"></link>
@@ -19,8 +20,26 @@
 		<script type="text/javascript" src="./mobile/js/qisData.js"></script>
 		<script type="text/javascript" src="./mobile/js/handler.js"></script>
 		<script type="text/javascript" src="./js/https_redirect/https_redirect.js"></script>
-		<script type="text/javascript" src="./js/asus_policy.js?v=4"></script>
+		<script type="text/javascript" src="./js/asus_policy.js?v=5"></script>
 		<script>
+			if (isSupport("rog")) {
+				document.documentElement.setAttribute('data-asuswrt-theme', 'rog');
+			} else if (isSupport("tuf")) {
+				document.documentElement.setAttribute('data-asuswrt-theme', 'tuf');
+			} else if (isSupport("business")) {
+				document.documentElement.setAttribute('data-asuswrt-theme', 'business');
+			} else if (isSupport("TS_UI")) {
+				document.documentElement.setAttribute('data-asuswrt-theme', 'ts');
+			} else {
+				document.documentElement.setAttribute('data-asuswrt-theme', 'asus');
+			}
+
+			if (isSupport("UI4") || isSupport("business")) {
+				document.documentElement.setAttribute('data-asuswrt-color', 'light');
+			} else {
+				document.documentElement.setAttribute('data-asuswrt-color', 'dark');
+			}
+
 			let urlParameter = new URLSearchParams(window.location.search);
 
 			if(isSupport("TS_UI") || isSupport("GS7_MIKU"))
@@ -253,11 +272,11 @@
 						set_cfg_pause();
 					}
 
-                    const policyStatus = PolicyStatus()
+                    PolicyStatus()
                         .then(data => {
-                            if (data.EULA == "0" || data.EULA_time == "") {
+                            if (data.EULA_read === 0 && data.EULA_force_sign === 1) {
                                 goTo.EULA();
-                            } else if (data.EULA == 1 && ((data.PP == 1 && data.PP_time != "") || (data.PP == 0 && data.PP_time == ""))) {
+                            } else if (data.EULA_read === 1 && data.PP_read === 0 && (data.PP === "" || (data.PP >= 0 && data.PP_force_sign === 1))) {
                                 goTo.PP();
                             } else {
                                 switch (urlParameter.get("flag") || "") {
@@ -3305,3 +3324,4 @@
 		</div>
 	</body>
 </html>
+

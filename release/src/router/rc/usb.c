@@ -5717,8 +5717,7 @@ int start_app(void)
 	if(strlen(apps_dev) <= 0 || strlen(apps_mounted_path) <= 0)
 		return -1;
 
-	memset(cmd, 0, PATH_MAX);
-	sprintf(cmd, "%s/.asusrouter %s %s", nvram_safe_get("apps_local_space"), apps_dev, apps_mounted_path);
+	snprintf(cmd, sizeof(cmd), "%s/.asusrouter %s %s", nvram_safe_get("apps_local_space"), apps_dev, apps_mounted_path);
 	system(cmd);
 
 	return 0;

@@ -692,15 +692,19 @@ void gen_conntrack_conf(void)
 	if(sys.totalram >= RAM_1GB){
 		nvram_set("ct_hashsize", "65536");
 		nvram_set("ct_expect_max", "16384");
+		nvram_set("ct_max", "300000");
 	}else if(sys.totalram >= RAM_512M && sys.freeram >= RAM_128M){
 		nvram_set("ct_hashsize", "32768");
 		nvram_set("ct_expect_max", "16384");
+		nvram_set("ct_max", "300000");
 	}else if(sys.totalram >= RAM_256M && sys.freeram >= RAM_128M){
 		nvram_set("ct_hashsize", "16384");
 		nvram_set("ct_expect_max", "16384");
+		nvram_set("ct_max", "150000");
 	}else{
 		nvram_set("ct_hashsize", "16384");
 		nvram_set("ct_expect_max", "8192");
+		nvram_set("ct_max", "100000");
 	}
 }
 #endif
@@ -785,6 +789,7 @@ void setup_conntrack(void)
 		f_write_string("/proc/sys/net/ipv4/netfilter/ip_conntrack_max", p, 0, 0);
 	}
 	else if (f_read_string("/proc/sys/net/ipv4/netfilter/ip_conntrack_max", buf, sizeof(buf)) > 0) {
+		if (buf[strlen(buf)-1] == '\n') buf[strlen(buf)-1] = '\0';
 		if (atoi(buf) > 0) nvram_set("ct_max", buf);
 	}
 #endif
@@ -1968,7 +1973,7 @@ void envsave(const char* path)
 
 int remove_ip_rules(const int pref, const int v6)
 {
-	char tmp[256], pref_str[8], tmp2[256];
+	char tmp[256], pref_str[8];
 	FILE *fp;
 	static const char iprule_tmp[] = "/tmp/iprule_tmp";
 

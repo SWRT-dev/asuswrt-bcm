@@ -360,8 +360,6 @@ var notification = {
 	notif_hint: 0,
 	mobile_traffic: 0,
 	send_debug_log: 0,
-	low_nvram: 0,
-	low_jffs: 0,
 	clicking: 0,
 	sim_record: 0,
 	amas_newob: 0,
@@ -380,8 +378,6 @@ var notification = {
 	s46_ports: 0,
 	notiClick: function(){
 		// stop flashing after the event is checked.
-		cookie.set("notification_history", [notification.upgrade, notification.wifi_2g ,notification.wifi_5g ,notification.wifi_5g2 ,notification.ftp ,notification.samba ,notification.loss_sync ,notification.experience_FB ,notification.notif_hint, notification.mobile_traffic, 
-											notification.send_debug_log, notification.sim_record, notification.pppoe_tw, notification.pppoe_tw_static, notification.ie_legacy, notification.low_nvram, notification.low_jffs, notification.s46_ports].join(), 1000);
 		window.localStorage.setItem("notification_history",[
 			notification.upgrade,
 			notification.wifi_2g,
@@ -397,13 +393,10 @@ var notification = {
 			notification.sim_record,
 			notification.pppoe_tw,
 			notification.pppoe_tw_static,
-			notification.low_nvram,
-			notification.low_jffs,
 			notification.ie_legacy,
 			notification.s46_ports,
 			notification.amas_newob
 		].join(), 1000);
-												
 		clearInterval(notification.flashTimer);
 		document.getElementById("notification_status").className = "notification_on";
 		if(notification.clicking == 0){
@@ -522,14 +515,11 @@ var notification = {
 			!notification.send_debug_log &&
 			!notification.pppoe_tw &&
 			!notification.pppoe_tw_static &&
-			!notification.low_nvram &&
-			!notification.low_jffs &&
 			!notification.ie_legacy &&
 			!notification.s46_ports &&
 			!notification.amas_newob
 		){
 			window.localStorage.removeItem("notification_history");
-			cookie.unset("notification_history");
 			clearInterval(notification.flashTimer);
 			document.getElementById("notification_status").className = "notification_off";
 		}
@@ -589,7 +579,7 @@ var notification = {
 				notification.clickCallBack[2] = "change_wl_unit_status(0);";
 		}else
 			notification.wifi_2g = 0;
-
+			
 		if(band5g_support && sw_mode != 4 && noti_auth_mode_5g == 'open'){	//case3-2
 				notification.array[3] = 'noti_wifi_5g';
 				notification.wifi_5g = 1;
@@ -610,7 +600,7 @@ var notification = {
 				notification.clickCallBack[19] = "change_wl_unit_status(2);";
 		}else
 			notification.wifi_5g2 = 0;
-	
+		
 		if(usb_support && !noftp_support && enable_ftp == 1 && st_ftp_mode == 1 && st_ftp_force_mode == '' ){ //case4_1
 				notification.array[4] = 'noti_ftp';
 				notification.ftp = 1;
@@ -736,30 +726,7 @@ var notification = {
 			notification.action_desc[15] = '<#CHT_ppp_notice_2#>';
 			notification.clickCallBack[15] = "location.href = 'Advanced_WAN_Content.asp?af=wan_proto'";			
 		}
-		// Low NVRAM
-		if((<% sysinfo("nvram.total"); %> - <% sysinfo("nvram.used"); %>) < 3000){
-			notification.array[17] = 'noti_low_nvram';
-			notification.low_nvram = 1;
-			notification.desc[17] = "Your router is running low on free NVRAM, which might affect its stability.<br>Review long parameter lists (like DHCP reservations), or consider doing a factory default reset and reconfiguring.";
-			notification.action_desc[17] = "Review System Information now";
-			notification.clickCallBack[17] = "location.href = 'Tools_Sysinfo.asp';"
-		}else
-			notification.low_nvram = 0;
-
-		// Low JFFS
-		var jffs_free = "<% sysinfo("jffs.free"); %>";
-		if(jffs_free < 3){
-			notification.array[18] = 'noti_low_jffs';
-			notification.low_jffs = 1;
-			if(jffs_free == -1)
-				notification.desc[18] = "Your router was unable to mount the JFFS partition, which will prevent it from working correctly.  Try rebooting it.";
-			else
-				notification.desc[18] = "Your router is running low on free JFFS storage, which might affect its stability.<br>Review the content of the /jffs directory on your router.";
-			notification.action_desc[18] = "Review System Information now";
-			notification.clickCallBack[18] = "location.href = 'Tools_Sysinfo.asp';"
-		}else
-			notification.low_jffs = 0;
-
+		
 		if(notification.acpw ||
 			notification.upgrade ||
 			notification.wifi_2g ||
@@ -776,8 +743,6 @@ var notification = {
 			notification.pppoe_tw ||
 			notification.pppoe_tw_static ||
 			notification.ie_legacy ||
-			notification.low_nvram ||
-			notification.low_jffs ||
 			notification.s46_ports ||
 			notification.amas_newob
 		){
@@ -817,8 +782,6 @@ var notification = {
 			notification.pppoe_tw,
 			notification.pppoe_tw_static,
 			notification.ie_legacy,
-			notification.low_nvram,
-			notification.low_jffs, 
 			notification.s46_ports,
 			notification.amas_newob
 			].join()){
@@ -845,8 +808,6 @@ var notification = {
 		this.notif_hint = 0;
 		this.mobile_traffic = 0;
 		this.send_debug_log = 0;
-		this.low_nvram = 0;
-		this.low_jffs = 0;
 		this.sim_record = 0;
 		this.amas_newob = 0;
 		this.action_desc = [];

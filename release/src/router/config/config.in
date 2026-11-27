@@ -1734,6 +1734,10 @@ config RTCONFIG_TUF_UI
 	bool "TUF theme support"
 	default n
 
+config RTCONFIG_PROART_UI
+        bool "PROART theme support"
+        default n
+
 config RTCONFIG_GEOIP
 	bool "determine country by IP address"
 	default n
@@ -2555,6 +2559,9 @@ config RTCONFIG_OPENSSL10
 
 config RTCONFIG_OPENSSL11
 	bool "OpenSSL 1.1.x"
+
+config RTCONFIG_OPENSSL35
+	bool "OpenSSL 3.5.x"
 
 endchoice
 

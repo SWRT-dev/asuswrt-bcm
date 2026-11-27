@@ -860,7 +860,7 @@ var validator = {
 			}
 			return false;
 		}
- 	},
+	},
 
 	isPortRange: function(o,event){
 		var keyPressed = event.keyCode ? event.keyCode : event.which;
@@ -1825,7 +1825,7 @@ var validator = {
 	},
 
 	rangeFloat: function(o, _min, _max, def){
-        if(isNaN(o.value) || o.value < _min || o.value > _max) {
+        if(isNaN(o.value) || o.value <= _min || o.value > _max) {
             alert('<#JS_validrange#> ' + _min + ' <#JS_validrange_to#> ' + _max + '.');
 			o.value = def;
 			o.focus();
@@ -1894,10 +1894,10 @@ var validator = {
 		var string_length = string_obj.value.length;
 		if(!/[A-Za-z]/.test(string_obj.value) || !/[0-9]/.test(string_obj.value) || string_length < 10
 				|| !/[\!\"\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\\\]\^\_\`\{\|\}\~]/.test(string_obj.value)
-//				|| /([A-Za-z0-9\!\"\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\\\]\^\_\`\{\|\}\~])\1/.test(string_obj.value) 
+				|| /([A-Za-z0-9\!\"\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\\\]\^\_\`\{\|\}\~])\1/.test(string_obj.value) 
 		){
 				
-				alert("Password must contain at least 10 characters in length, including 1 letter, 1 special character, and 1 numeric character.");
+				alert("<#JS_validLoginPWD#>");
 				string_obj.focus();
 				return false;
 		}
@@ -2357,29 +2357,13 @@ var validator = {
 		}
 	},
 
-	safeName: function(obj, flag){
-		if (obj.value.length == 0) return true;
-
-		var re = new RegExp(/^[a-zA-Z0-9:\-_. ]+$/gi);
-		if(re.test(obj.value)){
+	domainName_flag: function(_value) {
+		//domin name
+		var domainNameFormat = /^((?:(?:(?:\w[\.\-\+]?)*)\w)+)((?:(?:(?:\w[\.\-\+]?){0,62})\w)+)\.(\w{2,})$/; 
+		if(domainNameFormat.test(_value))
 			return true;
-		}else{
-			if (flag != "noalert"){
-				alert("Only letters, numbers, spaces, underscores, periods and dashes are accepted.");
-				obj.focus();
-				obj.select();
-			}
+		else
 			return false;
-		}
-	},
-
-        domainName_flag: function(_value) {
-                //domin name
-		var domainNameFormat = /^((?:(?:(?:\w[\.\-\+]?)*)\w)+)((?:(?:(?:\w[\.\-\+]?){0,62})\w)+)\.(\w{2,})$/;
-                if(domainNameFormat.test(_value))
-                        return true;
-                else
-                        return false;
 	},
 
 	dwb_check_wl_setting: function(_jsonPara) {
@@ -2412,6 +2396,7 @@ var validator = {
 		}
 		return status;
 	},
+
 	isMobileNumber: function(_value){
 		var re = /^(\+?[1-9]{1}[0-9]{7,14}|[0-9]{7,14})$/g;
 		if(re.test(_value))
@@ -2419,5 +2404,5 @@ var validator = {
 		else{
 			return false;
 		}
-        }
+	}
 };

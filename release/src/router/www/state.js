@@ -298,7 +298,7 @@ var isSwMode = function(mode){
 	}
 	else ui_sw_mode = "rt"; // Router
 
-	return (ui_sw_mode.search(mode) !== -1);
+	return (ui_sw_mode.search(mode.toLowerCase()) !== -1);
 }
 
 var INDEXPAGE = "<% rel_index_page(); %>";
@@ -551,8 +551,6 @@ function get_wl_unit_by_band(_band){
 function isSupport(_ptn){
 	var rc_support = '<% nvram_get("rc_support"); %>';
 	var ui_support = [<% get_ui_support(); %>][0];
-	if (based_modelid == "RT-AX56U" || based_modelid == "RT-AX58U") // Kludge
-		ui_support["ookla"] = 1;
 	if (_ptn == "ROG_UI")
 		_ptn = "rog";
 	if (_ptn == "TUF_UI")
@@ -1278,7 +1276,6 @@ function show_banner(L3){// L3 = The third Level of Menu
 	else{
 		banner_code +='<div class="banner1" align="center"><img src="images/New_ui/asustitle.png" width="218" height="54" align="left">\n';
 		banner_code +='<div style="margin-top:13px;margin-left:-90px;*margin-top:0px;*margin-left:0px;" align="center"><span id="modelName_top" onclick="this.focus();" class="modelName_top"><#Web_Title2#></span></div>';
-		banner_code +='<div style="margin-left:25px;width:160px;height:52px;margin-top:0px;float:left;" align="left"><span><a href="https://www.asuswrt-merlin.net/" target="_blank" rel="noreferrer"><img src="images/merlin-logo.png" style="border: 0;"></a></span></div>';
 
 		// logout, reboot
 		banner_code +='<a href="javascript:logout();"><div style="margin-top:13px;margin-left:25px; *width:136px;" class="titlebtn" align="center"><span><#t1Logout#></span></div></a>\n';
@@ -1328,7 +1325,7 @@ function show_banner(L3){// L3 = The third Level of Menu
 	if ((!dsl_support || support_site_modelid == "DSL-AX82U") && !lyra_hide_support) {
 		banner_code += `<span><#menu5_6_1_title#>:</span><span class="title_link" style="text-decoration: none;" id="op_link"><a href="/Advanced_OperationMode_Content.asp" style="color:white"><span id="sw_mode_span" style="text-decoration: underline;"></span></a></span>`;
 	}
-	banner_code += `<span>Firmware:</span><a href="/Advanced_FirmwareUpgrade_Content.asp" style="color:white;"><span id="firmver" class="title_link"></span></a>`;
+	banner_code += `<span><#General_x_FirmwareVersion_itemname#></span><a href="/Advanced_FirmwareUpgrade_Content.asp" style="color:white;"><span id="firmver" class="title_link"></span></a>`;
 	banner_code += `</div>`;
 	if (!isSwMode('mb')) {
 		banner_code += '<div id="ssidTitle" class="titledown">SSID:';
@@ -1865,8 +1862,6 @@ function showMenuTree(menuList, menuExclude){
 		var getMenuCode = function(){
 			var menu_code = parent.webWrapper ? '<div>' : '<div style="margin-top:-172px">';
 
-			if (rog_support)
-				menu_code += '<div style="width:160px;height:52px;"><span><a href="https://www.asuswrt-merlin.net/" target="_blank" rel="noreferrer"><img src="images/merlin-logo.png" style="border: 0;"></a></span></div>';
 			for(var i=0; i<menuList.length; i++){
 				var curMenu = menuList[i];
 				var firstEntry = -1;
@@ -1963,11 +1958,8 @@ function showMenuTree(menuList, menuExclude){
 				if( dsl_support && (current_url.indexOf("Advanced_DSL_Content") == 0 || current_url.indexOf("Advanced_VDSL_Content") == 0 || current_url.indexOf("Advanced_WAN_Content") == 0 || current_url.indexOf("Advanced_Modem_Content") == 0)){
 					tab_code += (j == 1 || j == 3) ? 'tabClicked' : 'tab';	//show 1st tab css as class 'tabClicked'
 				}
-				else if(dualWAN_support && based_modelid != "BRT-AC828" && current_url.indexOf("Advanced_Modem_Content") == 0){
-					tab_code += (j == 0 || j == 3) ? 'tabClicked' : 'tab';	// Show fist tab css as class 'tabClicked'
-				}
 				else if(current_url.indexOf("Advanced_VLAN_Profile_Content") == 0){
-					tab_code += (j == 7) ? 'tabClicked' : 'tab';	// Show 7th tab css as class 'tabClicked'
+					tab_code += (j == 6) ? 'tabClicked' : 'tab';	// Show 6th tab css as class 'tabClicked'
 				}
 				else{
 					tab_code += (j == clickedItem.tab) ? 'tabClicked' : 'tab';
@@ -2583,9 +2575,12 @@ function show_top_status(){
 	var extendno = '<% nvram_get("extendno"); %>';
 	var FWString = '';
 
-	FWString = firmver.replace(/\./g,"") + "." + buildno;
-	if ((extendno != "") && (extendno != "0"))
-		FWString += "_"+extendno;
+	if(extendno == ""){
+		extendno="0";
+	}
+
+	FWString = firmver+"."+buildno;
+	FWString += "_"+extendno.split("-g")[0];
 
 	if(swpjverno == ''){
 		if(swisscom_support)
@@ -3725,37 +3720,10 @@ function refreshStatus(xhr){
 						document.getElementById("wifi_hw_sw_status").onclick = function(){}
 				}
 		}
-	}
-	else	// No HW switch - reflect actual radio states
-	{
-		<%radio_status();%>
-
-		if (!band5g_support)
-			radio_5 = radio_2;
-
-		if (wl_info.band5g_2_support)
-			radio_5b = '<% nvram_get("wl2_radio"); %>';
-		else
-			radio_5b = radio_5;
-
-		if (radio_2 && radio_5 && parseInt(radio_5b))
-		{
-			document.getElementById("wifi_hw_sw_status").className = "wifihwswstatuson";
-			document.getElementById("wifi_hw_sw_status").onclick = function(){}
-		}
-		else if (radio_2 || radio_5 || parseInt(radio_5b))
-		{
-			document.getElementById("wifi_hw_sw_status").className = "wifihwswstatuspartial";  
-			document.getElementById("wifi_hw_sw_status").onclick = function(){}
-		}
-		else
-		{
-			document.getElementById("wifi_hw_sw_status").className = "wifihwswstatusoff"; 
-			document.getElementById("wifi_hw_sw_status").onclick = function(){}
-		}
 		document.getElementById("wifi_hw_sw_status").onmouseover = function(){overHint(8);}
 		document.getElementById("wifi_hw_sw_status").onmouseout = function(){nd();}		
 	}	
+
 	// usb.storage
 	if(usb_support){
 		if(allUsbStatus != allUsbStatusTmp && allUsbStatusTmp != ""){
@@ -5154,29 +5122,32 @@ function showWlHintContainer(_parm){
 }
 
 function checkPolicy() {
-    const policyStatus = PolicyStatus()
+    PolicyStatus()
         .then(data => {
-            if (data.EULA == "0") {
-                const policyModal = new PolicyUpdateModalComponent({
-                    policyStatus: data,
-                    securityUpdate: 1,
-                    websUpdate: 1,
-                });
-                policyModal.show();
-            } else if (data.EULA == 1 && ((data.PP == 1 && data.PP_time != "") || (data.PP == 0 && data.PP_time == ""))) {
-                const policyModal = new PolicyModalComponent({
-                    policyStatus: data,
-                    policy: 'PP',
-                    securityUpdate: 1,
-                    websUpdate: 1,
-                });
-                policyModal.show();
-            } else if (data.TM == 1 && data.TM_time == '') {
-                const policyModal = new PolicyModalComponent({
-                    policyStatus: data,
-                    policy: "TM"
-                });
-                policyModal.show();
+            if (data.isFetchDone) {
+                if (data.EULA_read === 0 && data.EULA_force_sign === 1) {
+                    const policyModal = new PolicyUpdateModalComponent({
+                        policyStatus: data,
+                        securityUpdate: 1,
+                        websUpdate: 1,
+                    });
+                    policyModal.show();
+                } else if (data.EULA_read === 1 && data.PP_read === 0 && (data.PP === "" || (data.PP >= 0 && data.PP_force_sign === 1))) {
+                    const policyModal = new PolicyModalComponent({
+                        policyStatus: data,
+                        policy: 'PP',
+                        securityUpdate: 1,
+                        websUpdate: 1,
+						signPPVersion: (data.ASUS_PP_support >= 5) ? data.ASUS_PP_support : 0,
+                    });
+                    policyModal.show();
+                } else if (data.TM == 1 && data.TM_time == '') {
+                    const policyModal = new PolicyModalComponent({
+                        policyStatus: data,
+                        policy: "TM"
+                    });
+                    policyModal.show();
+                }
             }
         });
 }

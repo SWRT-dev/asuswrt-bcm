@@ -15,6 +15,7 @@
 #include <string.h>
 #include <time.h>
 #include <limits.h>
+#include <sys/un.h>
 
 #ifdef RTCONFIG_RALINK
 #include <ralink.h>
@@ -4512,6 +4513,8 @@ int main(int argc, char **argv)
 			return add_multi_routes(0, -1);
 	}
 	else if (!strcmp(base, "led_ctrl")) {
+		if (argc != 3)
+			return 0;
 		if(strcmp(argv[1], "?") == 0)
 			return dump_led_enum();
 		return do_led_ctrl(atoi(argv[1]), atoi(argv[2]));

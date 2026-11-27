@@ -136,6 +136,9 @@ endif
 ifeq ($(ASUSWRT_BRCM_SDK_VERSION),WIFI7_SDK_20250122)
 CFLAGS += -DWIFI7_SDK_20250122
 endif
+ifeq ($(ASUSWRT_BRCM_SDK_VERSION),WIFI7_SDK_20250506)
+CFLAGS += -DWIFI7_SDK_20250506
+endif
 endif
 
 OBJS = httpd.o cgi.o ej.o 
@@ -278,6 +281,10 @@ endif
 
 CFLAGS += -I$(TOP)/json-c
 LIBS += -L$(TOP)/json-c/.libs -ljson-c
+
+ifeq ($(RTCONFIG_OPENSSL35),y)
+LIBS += -L$(TOP)/openssl11-compat -l:libcrypto.so.1.1 -l:libssl.so.1.1
+endif
 
 ifeq ($(RTCONFIG_HNS),y)
 CFLAGS += -I$(TOP)/sqlite

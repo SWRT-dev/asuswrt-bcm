@@ -36,6 +36,11 @@
 #define GET_USER_TICKET_BY_REFRESH	"/aae/getuserticketbyrefresh"
 #define GET_AWS_CERTIFICATE	"/aae/getawscertificate"
 #define REMOTELOGIN	"/aae/remotelogin"
+#define FBWIF2_REG	"/aae/facebookwifiregister"
+#define GETPROVISIONPINCODE_REG	"/getProvisionningPincode"
+#define GET_DB_WIREGUARD	"/aae/getWireGuardVPNGroupList"
+#define UPDATE_DB_WIREGUARD	"/aae/updateWireGuardVPNGroup"
+#define UPDATE_DB_TUNNELTEST "/aae/updateTunnelTestResult"
 
 #define MAX_STATUS_LEN 	32
 #define MAX_URL_LEN		128
@@ -54,6 +59,7 @@
 #define MAX_DEV_TICKET_EXP_LEN 	64
 #define MAX_ID_LEN		64
 #define MAX_STATUS_LEN		32
+#define MAX_DEVICE_DESC_LEN		1024
 #define MAX_DESC_LEN		512
 #define MAX_PIN_LEN		64
 #define MAX_IP_ADDR_LEN		128 	//32
@@ -105,6 +111,8 @@ typedef struct _Login{
 	pSrvInfo	psrinfoList;
 	pSrvInfo	webstorageinfoList;
 	pSrvInfo	ddnsinfoList;
+	pSrvInfo	awsiotinfoList;
+	int         ppver;
 	char	deviceticketexpiretime[MAX_DEV_TICKET_EXP_LEN];
 	char 	time[MAX_TIME_LEN];
 } Login, *pLogin;
@@ -129,7 +137,7 @@ typedef struct _Profile{
 	char	devicename[MAX_DEVICEID_LEN];
 	char	deviceservice[MAX_DEVICEID_LEN];
 	char	devicenat[MAX_DEVICEID_LEN];
-	char	devicedesc[MAX_DESC_LEN];
+	char	devicedesc[MAX_DEVICE_DESC_LEN];
 } Profile, *pProfile;
 
 typedef struct _ListProfile{
@@ -213,6 +221,7 @@ typedef struct _GetUserTicketByRefresh
 	char 	status[MAX_STATUS_LEN];
 	char	userticket[MAX_DEVTICKET_LEN];
 	char    userrefreshticket[MAX_REFRESH_TICKET_LEN];
+	char    userticketexpiretime[MAX_DEV_TICKET_EXP_LEN];
 	char	time[MAX_TIME_LEN];
 }GetUserTicketByRefresh, *pGetUserTicketByRefresh;
 
@@ -245,6 +254,39 @@ typedef struct _RemoteLogin
 	char 	status[MAX_STATUS_LEN];
 	char	time[MAX_TIME_LEN];
 } RemoteLogin, *pRemoteLogin;
+
+typedef struct _Fbwifi2Reg
+{
+	char 	status[MAX_STATUS_LEN];
+	char	gatewayid[MAX_ID_LEN];
+	char	gatewaysecret[MAX_ID_LEN];
+	char	error[MAX_DESC_LEN];
+	char	time[MAX_TIME_LEN];
+	char	raw_resp[MAX_DESC_LEN];
+} Fbwifi2Reg, *pFbwifi2Reg;
+
+typedef struct _GetProvisionPincode
+{
+	char 	status[MAX_STATUS_LEN];
+	char	pincode[MAX_ID_LEN];
+	char	endpoint[MAX_URL_LEN];
+	char	rootca[MAX_CA_DATA_LEN];
+	char	certificate[MAX_CA_DATA_LEN];
+	char	privatekey[MAX_CA_DATA_LEN];
+	// char	time[MAX_TIME_LEN];
+} GetProvisionPincode, *pGetProvisionPincode;
+
+typedef struct _GetDB
+{
+	char 	status[MAX_STATUS_LEN];
+	char	raw_reported[MAX_CA_DATA_LEN];
+} GetDB, *pGetDB;
+
+typedef struct _UpdateDB
+{
+	char 	status[MAX_STATUS_LEN];
+	char	message[MAX_DESC_LEN];
+} UpdateDB, *pUpdateDB;
 
 typedef enum _ws_status_code
 {
@@ -284,6 +326,10 @@ int send_getservicearea_req(
 	GetServiceArea* pGSA//out put
 	);
 
+void free_login_srv_list(
+	Login*		pLogin
+	);
+
 int send_login_req(
 	const char* server,
 	const char* userid, 
@@ -302,10 +348,18 @@ int send_login_req(
 	Login*		pLogin
 	);
 
+void free_query_friend_list(
+	QueryFriend *pQueryFriend
+	);
+
 int send_query_friend_req(
 	const char* server,
 	const char* user_ticket,
 	QueryFriend*	fd_list
+	);
+
+void free_list_profile_list(
+	ListProfile *pListProfile
 	);
 
 int send_list_profile_req(
@@ -433,6 +487,7 @@ int send_getawscertificate_req(
 	const char* fwver, 
 	const int apilevel,
 	const char* modelname,
+	int newcert,
 	GetAWSCertificate* pGAC
 );
 
@@ -461,6 +516,7 @@ int send_pns_sendmsg_fcm_req(
 	const char* apilevel,
 	const char* modelname,
 	const char *msg,
+	int ispush,
 	PnsSendMsgFcm *pPsm
 );
 
@@ -475,6 +531,80 @@ int send_remotelogin_req(
 	const int apilevel,
 	const char* modelname,
 	RemoteLogin *pRl
+);
+
+int send_account_reg_req(
+	const char* server,
+	const char* serviceid, 
+	const char* userid, 
+	const char* passwd,
+	const char* cusid, 
+	const char* userticket,
+	const char* devicemd5mac,
+	const char*	devicename,
+	const char*	deviceservice,
+	const char* devicetype,
+	const char*	permission,
+	const char* devicedesc,
+	const char* fwver, 
+	const int apilevel,
+	const char* modelname,
+	Login*		pLogin
+);
+
+int send_fbwifi2_reg_req(
+	const char *server,
+	const char* serviceid, 
+	const char *oauth_dm_cusid,
+	const char *dm_deviceid,
+	const char *dm_ticket,
+	const char* devicename, 
+	const char* hw_version, 
+	const char* sw_version,
+	const char* bssids,
+	const char* ssids,
+	const char* devicetype, 
+	const char* fwver, 
+	const int apilevel,
+	const char* modelname,
+	Fbwifi2Reg *pFr
+);
+
+int send_get_provision_pincode_req(
+	const char *server,
+	const char* mac,
+	GetProvisionPincode *pGetProvisionPincode
+);
+
+int send_get_db_wireguard_req(
+	const char *server,
+	const char *oauth_dm_cusid,
+	const char *dm_deviceid,
+	const char *dm_ticket,
+	GetDB *pGetDB
+);
+
+int send_update_db_wireguard_req(
+	const char *server,
+	const char *oauth_dm_cusid,
+	const char *group_name,
+	const char *dm_deviceid,
+	const char *dm_ticket,
+	const char *role,
+	const char *content,
+	UpdateDB *pUpdateDB
+);
+
+int send_update_db_tunneltest_req(
+	const char *server,
+	const char *oauth_dm_cusid,
+	const char *dm_deviceid,
+	const char *dm_ticket,
+	const char *master_deviceid,
+	const char *slave_deviceid,
+	const char *type,
+	int error_code,
+	UpdateDB *pUpdateDB
 );
 
 char *get_curl_status_string(int error);

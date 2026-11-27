@@ -195,7 +195,7 @@ if(EG_mode){
 }
 
 // for RT-AC58U CX/01
-if(country_array.indexOf("CX") != -1 && (ttc == "CX/01" || ttc == "CX/05")){
+if(country_array.indexOf("CX") != -1){
 	country_selection_list[7][0] = "CX";
 	country_selection_list[7][1] = "New Zealand";
 	country_selection_list.splice(8,1);
@@ -447,11 +447,8 @@ function initial(){
 			$('#turbo_qam_hint').click(function(){openHint(3,33);});
 		}
 
-		if((!Qcawifi_support && !Rawifi_support) || based_modelid == "RT-AC87U"
-		    || based_modelid == "MAP-AC1300" || based_modelid == "MAP-AC2200" || based_modelid == "VZW-AC1300" || based_modelid == "RT-AC95U"
-		    || based_modelid == "RT-AC82U" || based_modelid == "RT-AC58U" || based_modelid == "4G-AC53U" || based_modelid == "4G-AC56" || (based_modelid == "RP-AC87" && is_unit_5g(wl_unit_value)) ){		// hide on Broadcom platform
-			document.getElementById("wl_plcphdr_field").style.display = "none";
-		}
+		// hide 802.11b for non-2.4 GHz unit
+		document.getElementById("wl_plcphdr_field").style.display = "none";
 	}
 	else if(is_unit_60g(wl_unit_value)){ // 60GHz up
 		inputCtrl(document.form.wl_user_rssi_option, 0);
@@ -1024,10 +1021,10 @@ function applyRule(){
 		}
 
 		if (Bcmwifi_support && wl_txpower_orig != document.form.wl_txpower.value) {
-			reboot_confirm=1;
+			FormActions("start_apply.htm", "apply", "reboot", "<% get_default_reboot_time(); %>");
 		}
 		else if(Bcmwifi_support &&  wl_custompower_orig != document.form.wl_custompower.value && document.form.wl_cpenable.value == "1"){
-			reboot_confirm=1;
+			FormActions("start_apply.htm", "apply", "reboot", "<% get_default_reboot_time(); %>");
 		}
 
 		if(is_unit_5g(wl_unit_value) && "<% nvram_get("wl1_country_code"); %>" == "EU" && based_modelid == "RT-AC87U"){	//for EU RT-AC87U 5G Advanced setting
@@ -1047,14 +1044,16 @@ function applyRule(){
 					document.form.group_id.value = "location"
 				}
 				else{
-					reboot_confirm=1;
+					document.form.action_script.value = "reboot";
+					document.form.action_wait.value = reboot_needed_time;
 				}
 			}				
 		}
 
 		if((based_modelid == "RT-AC87U") && is_unit_5g(wl_unit_value)){
 			if(document.form.wl_mumimo.value != "<% nvram_get("wl_mumimo"); %>"){
-				reboot_confirm=1;	
+				document.form.action_script.value = "reboot";
+				document.form.action_wait.value = reboot_needed_time;				
 			}
 		}
 
@@ -1121,43 +1120,35 @@ function applyRule(){
 				httpApi.nvramSet(postData);
 			}
 		}
-		if(reboot_confirm==1){
 
-			if(confirm("<#AiMesh_Node_Reboot#>")){
-				FormActions("start_apply.htm", "apply", "reboot", reboot_needed_time);
-				showLoading();
-				document.form.submit();
+		if(location_list_support && !cfg_ui_region_disable){
+			var uiLocationCode = document.form.ui_location_code.value;
+			var locationCode = (U5_country_code && uiLocationCode == "U5") ? "AA" : uiLocationCode;
+			httpApi.nvramSet({
+				"location_code": locationCode,
+				"action_mode": "apply",
+				"rc_service": "saveNvram"
+			})
+		}
+
+		if(ofdma_support){
+			document.form.wl_mumimo.value = '0';
+			if(document.form.wl_ofdma.value == '3' || document.form.wl_ofdma.value == '4'){
+				document.form.wl_mumimo.value = '1';
+			} else {
+				document.form.wl_mumimo.value = '0';
 			}
 		}
-		else{
-			if(location_list_support && !cfg_ui_region_disable){
-				var uiLocationCode = document.form.ui_location_code.value;
-				var locationCode = (U5_country_code && uiLocationCode == "U5") ? "AA" : uiLocationCode;
-				httpApi.nvramSet({
-					"location_code": locationCode,
-					"action_mode": "apply",
-					"rc_service": "saveNvram"
-				})
-			}
 
-			if(ofdma_support){
-				if(document.form.wl_ofdma.value == '3' || document.form.wl_ofdma.value == '4'){
-					document.form.wl_mumimo.value = '1';
-				} else {
-					document.form.wl_mumimo.value = '0';
-				}
-			}
-
-			if(document.form.wl_plcphdr.value == "0"){
-				document.form.wl_rateset.value = "ofdm";
-			}
-			else if(document.form.wl_plcphdr.value){
-				document.form.wl_rateset.value = "default";
-			}
-
-			showLoading();
-			setTimeout(function(){document.form.submit()}, 500);
-		}		
+		if(document.form.wl_plcphdr.value == "0"){
+			document.form.wl_rateset.value = "ofdm";
+		}
+		else if(document.form.wl_plcphdr.value){
+			document.form.wl_rateset.value = "default";
+		}
+		
+		showLoading();
+		setTimeout(function(){document.form.submit()}, 500);
 	}
 }
 
@@ -1914,6 +1905,7 @@ function wifi7_mode(obj){
 						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(3,20);"><#WLANConfig11n_PremblesType_itemname#></a></th>
 						<td>
 						<select name="wl_plcphdr" class="input_option">
+							<option value="0" <% nvram_match("wl_plcphdr", "0", "selected"); %>><#WLANConfig11b_WirelessCtrl_buttonname#></option>
 							<option value="long" <% nvram_match("wl_plcphdr", "long", "selected"); %>><#WLANConfig11n_PremblesType_long#></option>
 							<option value="short" <% nvram_match("wl_plcphdr", "short", "selected"); %>><#WLANConfig11n_PremblesType_short#></option>
 <!-- auto mode applicable for STA only

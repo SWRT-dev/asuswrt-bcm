@@ -29,6 +29,14 @@ ifeq ($(RPAC92),y)
 CFLAGS += -DRPAC92
 endif
 
+ifeq ($(RTCONFIG_TRUSTZONE),y)
+LDFLAGS += -L$(TOP)/ateed/ -latee
+endif
+
+ifeq ($(BUILD_NAME),$(filter $(BUILD_NAME),RT-BE82M GS-BE18000 GS-BE12000 GS7_PRO GT7))
+LDFLAGS += -L$(TOP)/libhostapi -lhostapi
+endif
+
 OUTPUT_FILE	= libamas-utils
 SRC1		= encrypt
 SRC1_MAKE	= $(CC) -fPIC $(CFLAGS) -c $(SRC1).c -o $(SRC1).o

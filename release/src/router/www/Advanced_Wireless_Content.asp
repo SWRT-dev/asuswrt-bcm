@@ -191,7 +191,7 @@
                 if (systemManipulable.brcmAfcSupport) {
                     const applyRule = function () {
                         httpApi.set_afc_enable("1");
-                        let restartTime = 150;
+                        let restartTime = 10;
                         showLoading(restartTime);
                         setTimeout(function () {
                             location.reload();
@@ -204,11 +204,11 @@
                         afc_enable,
                         function () {
                             const policyStatus = PolicyStatus().then((data) => {
-                                if (data.PP <= 2 || data.PP_time == "") {
+                                if (data.PP <= 2 || data.PP_read === 0) {
                                     const policyModal = new PolicyModalComponent({
                                         policy: "PP",
                                         policyStatus: data,
-                                        singPPVersion: 4,
+                                        signPPVersion: 4,
                                         agreeCallback: () => {
                                             applyRule();
                                         },
@@ -3478,6 +3478,7 @@
 
                 httpApi.nvramSet(postObject, function () {
                     showLoading(restartTime);
+                    window.scrollTo && window.scrollTo({top: 0, left: 0, behavior: 'smooth'});
                     setTimeout(function () {
                         location.reload();
                     }, restartTime * 1000);

@@ -4,7 +4,7 @@
 #include "rtconfig.h"
 
 #define OVPN_SERVER_MAX	1
-#if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2) || defined(RTCONFIG_UBIFS)
+#if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2) || defined(RTCONFIG_UBIFS) || defined(RTCONFIG_JFFS_PARTITION)
 #define OVPN_CLIENT_MAX	5
 #else
 #define OVPN_CLIENT_MAX	1
@@ -17,7 +17,7 @@
 
 #define OVPN_SUBNET_BASE 0x1110
 
-#if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2) || defined(RTCONFIG_UBIFS)
+#if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2) || defined(RTCONFIG_UBIFS) || defined(RTCONFIG_JFFS_PARTITION)
 #define OVPN_DIR_SAVE	"/jffs/openvpn"
 #endif
 

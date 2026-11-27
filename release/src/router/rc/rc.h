@@ -229,6 +229,9 @@ extern char wan6face[];
 #define RC_SERVICE_STOP 0x01
 #define RC_SERVICE_START 0x02
 
+#define HAVE_DHCP4 0x1
+#define HAVE_DHCP6 0x2
+
 extern int g_reboot;
 extern int wan_phyid;
 #if defined(RTCONFIG_JFFS2) || defined(RTCONFIG_JFFSV1) || defined(RTCONFIG_BRCM_NAND_JFFS2)
@@ -555,7 +558,7 @@ extern void setAllLedBrightness(void);
 extern int setATEModeLedOn(void);
 extern int start_wps_method(void);
 extern int stop_wps_method(void);
-#if defined(RTCONFIG_QCA) || defined(RTCONFIG_RALINK)
+#if defined(RTCONFIG_QCA) || defined(RTCONFIG_RALINK) || defined(RTCONFIG_BRCM_HOSTAPD)
 extern void runtime_onoff_wps(int onoff);
 extern int start_wps_method_ob(void);
 extern int stop_wps_method_ob(void);
@@ -2472,6 +2475,24 @@ void free_usb_devices(usb_device_info_t **device_list);
 #endif
 
 // dsl_fb.c
+
+#ifdef RTCONFIG_DBLOG
+enum {
+	DBLOG_STATE_INIT = 0
+	,DBLOG_STATE_RUN = 1
+	,DBLOG_STATE_REBOOT = 2
+	,DBLOG_STATE_PAUSE = 3
+	,DBLOG_STATE_STOP = 4
+	,DBLOG_STATE_FINISH = 5
+	,DBLOG_STATE_SENDMAIL_SUCCESS
+	,DBLOG_STATE_SENDMAIL_FAIL_SMTP
+	,DBLOG_STATE_SENDMAIL_FAIL_DISK_SPACE
+	,DBLOG_STATE_SENDMAIL_FAIL_OTHER
+	,DBLOG_STATE_ERR_USB
+	,DBLOG_STATE_ERR_OTHERS
+}; //should sync with dblog/daemon/dblog.c
+#endif /* RTCONFIG_DBLOG */
+
 extern unsigned long readFileSize( char *filepath );
 #ifdef RTCONFIG_AHS
 #define AHS_HWSW_ST_JFFS_FILE "ahs_hwsw_status.txt"
@@ -2512,6 +2533,7 @@ extern int dsld_main(int argc, char **argv);
 #endif
 
 //services.c
+extern int write_etc_hosts();
 extern void write_static_leases(FILE *fp);
 #ifdef RTCONFIG_DHCP_OVERRIDE
 extern int restart_dnsmasq(int need_link_DownUp);
@@ -2600,6 +2622,7 @@ extern int ce_dad_check(int unit);
 extern int s46_ntt_hgw(int unit);
 extern int wan_hgw_detect(const int wan_unit, const char *wan_ifname, const char *prc);
 extern int is_v6addr(const char *input);
+extern int switch_v6_mode(int unit, int mode);
 extern int get_s46_prefer(int unit);
 extern char *get_AFTR_addr(const char *host, char *ip, size_t iplen);
 extern char *get_s46_ra(int unit);
@@ -3934,7 +3957,7 @@ extern void run_wgc_fw_nat_scripts();
 extern int is_wg_enabled();
 extern void check_wgc_endpoint();
 extern void reload_wgs_ip_rule();
-
+#if 0	// Moved to vpn_utils.h
 #if defined(RTCONFIG_HND_ROUTER_AX_6756) || defined(RTCONFIG_HND_ROUTER_BE_4916) || defined(RTCONFIG_BCM_502L07P2) || defined(RTCONFIG_HND_ROUTER_AX_675X)
 typedef enum {
 	WG_PORT_DST = 0,
@@ -3945,6 +3968,7 @@ extern void hnd_skip_wg_port(int add, int port, wg_port_t type);
 extern void hnd_skip_wg_network(int add, const char* net);
 extern void hnd_skip_wg_all_lan(int add);
 #endif
+#endif	// Moved to vpn_utils.h
 #endif
 
 extern int get_active_wan_unit(void);

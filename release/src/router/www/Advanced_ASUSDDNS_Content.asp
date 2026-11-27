@@ -19,7 +19,7 @@
 <script type="text/javascript" language="JavaScript" src="/validator.js"></script>
 <script type="text/javascript" src="/switcherplugin/jquery.iphone-switch.js"></script>
 <script type="text/javascript" src="/js/httpApi.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/asus_policy.js?v=4"></script>
+<script language="JavaScript" type="text/javascript" src="/js/asus_policy.js?v=5"></script>
 <script type="text/javascript" src="/form.js"></script>
 <style type="text/css">
     * {
@@ -276,23 +276,23 @@ function init(){
 	setTimeout(show_warning_message, 1000);
 
 	if (ddns_enable_x == "1" && ddns_server_x.indexOf("WWW.ASUS.COM") != -1) {
-		const policyStatus = PolicyStatus()
-				.then(data => {
-					if (data.PP == 0 || data.PP_time == "") {
-						const policyModal = new PolicyModalComponent({
-							policy: "PP",
-							policyStatus: data,
-							agreeCallback: () => {
-								location.reload();
-							},
-							knowRiskCallback: () => {
-								alert(`<#ASUS_POLICY_Function_Confirm#>`);
-								location.reload();
-							}
-						});
-						policyModal.show();
-					}
-				});
+        PolicyStatus()
+            .then(data => {
+                if (data.PP < 1) {
+                    const policyModal = new PolicyModalComponent({
+                        policy: "PP",
+                        policyStatus: data,
+                        agreeCallback: () => {
+                            location.reload();
+                        },
+                        knowRiskCallback: () => {
+                            alert(`<#ASUS_POLICY_Function_Confirm#>`);
+                            location.reload();
+                        }
+                    });
+                    policyModal.show();
+                }
+            });
 	}
 
 	if(oauth_auth_status == "2"){
@@ -414,8 +414,8 @@ function force_update() {
 	submitForm();
 }
 
-function show_ipv6update_setting(){
-	if(ipv6_service != "disabled")
+function show_ipv6update_setting(v){
+	if(ipv6_service != "disabled" && v != "PUBYUN.COM")
 		showhide("ddns_ipv6update_tr", 1);
 	else
 		showhide("ddns_ipv6update_tr", 0);
@@ -470,8 +470,7 @@ function ddns_load_body(){
             else
                 document.getElementById("ddns_hostname_x").value = "<#asusddns_inputhint#>";
         }
-	inputCtrl(document.form.ddns_refresh_x, 1);
-		show_ipv6update_setting();
+		show_ipv6update_setting(document.form.ddns_server_x.value);
         change_ddns_setting(document.form.ddns_server_x.value);
 
 	    if(document.form.ddns_server_x.value == "WWW.ORAY.COM"){
@@ -489,7 +488,6 @@ function ddns_load_body(){
         inputCtrl(document.form.ddns_passwd_x, 0);
         document.form.ddns_wildcard_x[0].disabled= 1;
         document.form.ddns_wildcard_x[1].disabled= 1;
-	inputCtrl(document.form.ddns_refresh_x, 0);
         showhide("wildcard_field",0);
     }
     if (HTTPS_support) {
@@ -536,36 +534,36 @@ function get_cert_info(){
 }
 
 function apply_eula_check(){
-	const policyStatus = PolicyStatus()
-			.then(data => {
-				if (document.form.ddns_enable_x.value == "1" && document.form.ddns_server_x.value.indexOf("WWW.ASUS.COM") != -1) {
-					if (data.PP == 0 || data.PP_time == "") {
-						const policyModal = new PolicyModalComponent({
-							policy: "PP",
-							policyStatus: data,
-							agreeCallback: () => {
-								$("#policy_popup_modal").remove();
-								applyRule();
-								PolicyStatus();
-							},
-							knowRiskCallback: () => {
-								alert(`<#ASUS_POLICY_Function_Confirm#>`);
-								$("#radio_ddns_enable").removeClass("on");
-								$('input[name="ddns_enable_x"][value="0"]').prop('checked', true);
-								change_common_radio(this, 'LANHostConfig', 'ddns_enable_x', '0')
-								$("#policy_popup_modal").remove();
-								PolicyStatus();
-							}
-						});
-						policyModal.show();
-						return false;
-					} else {
-						applyRule();
-					}
-				} else {
-					applyRule();
-				}
-			});
+    PolicyStatus()
+        .then(data => {
+            if (document.form.ddns_enable_x.value == "1" && document.form.ddns_server_x.value.indexOf("WWW.ASUS.COM") != -1) {
+                if (data.PP < 1) {
+                    const policyModal = new PolicyModalComponent({
+                        policy: "PP",
+                        policyStatus: data,
+                        agreeCallback: () => {
+                            $("#policy_popup_modal").remove();
+                            applyRule();
+                            PolicyStatus();
+                        },
+                        knowRiskCallback: () => {
+                            alert(`<#ASUS_POLICY_Function_Confirm#>`);
+                            $("#radio_ddns_enable").removeClass("on");
+                            $('input[name="ddns_enable_x"][value="0"]').prop('checked', true);
+                            change_common_radio(this, 'LANHostConfig', 'ddns_enable_x', '0')
+                            $("#policy_popup_modal").remove();
+                            PolicyStatus();
+                        }
+                    });
+                    policyModal.show();
+                    return false;
+                } else {
+                    applyRule();
+                }
+            } else {
+                applyRule();
+            }
+        });
 }
 
 function applyRule(){
@@ -625,8 +623,6 @@ function validForm(){
 					return true;
 				}
 			}else{
-				if(!validator.numberRange(document.form.ddns_refresh_x, 0, 365))
-					return false;
 
 				if(document.form.ddns_regular_period.value < 30){
 					alert("<#period_time_validation#> : 30");
@@ -656,7 +652,7 @@ function validForm(){
 					return false;
 				}
 
-				if(document.form.ddns_passwd_x.value == ""){
+				if(document.form.ddns_server_x.value != "DYNV6.COM" && document.form.ddns_passwd_x.value == ""){
 					alert("<#File_Pop_content_alert_desc6#>");
 					document.form.ddns_passwd_x.focus();
 					document.form.ddns_passwd_x.select();
@@ -892,9 +888,18 @@ function change_ddns_setting(v){
 				inputCtrl(document.form.ddns_username_x, 0);
 			else
 				inputCtrl(document.form.ddns_username_x, 1);
+            if(v == "DYNV6.COM"){
+                document.getElementById("ddns_username_title").innerHTML = `User Token`;  /*Untranslated*/
+                inputCtrl(document.form.ddns_passwd_x, 0);
+            }
+            else{
+                document.getElementById("ddns_username_title").innerHTML = `<#LANHostConfig_x_DDNSUserName_itemname#>`;
+                inputCtrl(document.form.ddns_passwd_x, 1);
+            }
+			if(v == "WWW.TUNNELBROKER.NET" || v == "DNS.HE.NET" || v == "WWW.SELFHOST.DE" || v == "DOMAINS.GOOGLE.COM" || v == "DYNU.COM" || v == "CLOUDFLARE.COM")
 			inputCtrl(document.form.ddns_passwd_x, 1);
 			var disable_wild = 0;
-			if(v == "WWW.TUNNELBROKER.NET" || v == "DNS.HE.NET" || v == "WWW.SELFHOST.DE" || v == "WWW.CLOUDFLARE.COM" || v == "DOMAINS.GOOGLE.COM")
+			if(v == "WWW.TUNNELBROKER.NET" || v == "DNS.HE.NET" || v == "WWW.SELFHOST.DE" || v == "DOMAINS.GOOGLE.COM" || v == "DYNU.COM" || v == "CLOUDFLARE.COM" || v == "PUBYUN.COM")
 				var disable_wild = 1;
 			else
 				var disable_wild = 0;
@@ -921,27 +926,32 @@ function change_ddns_setting(v){
 	var default_hostname_label = "<a class=\"hintstyle\" href=\"javascript:void(0);\" onClick=\"openHint(5,13);\"><#LANHostConfig_x_DDNSHostNames_itemname#></a>";
 
 	if(v == "WWW.NAMECHEAP.COM") {
-		document.getElementById("ddns_username_th").innerHTML = "Domain Name";
+		document.getElementById("ddns_username_title").innerHTML = "Domain Name";
 		document.getElementById("ddns_password_th").innerHTML = "<#LANHostConfig_x_DDNSPassword_itemname#>";
 		document.getElementById("ddns_hostname_th").innerHTML = default_hostname_label;
 	}
 	else if(v == "FREEDNS.AFRAID.ORG") {
-		document.getElementById("ddns_username_th").innerHTML = "Username";
+		document.getElementById("ddns_username_title").innerHTML = "Username";
 		document.getElementById("ddns_password_th").innerHTML = "<#PPPConnection_Password_itemname#>";
 		document.getElementById("ddns_hostname_th").innerHTML = default_hostname_label;
 	}
 	else if(v == "WWW.CLOUDFLARE.COM") {
-		document.getElementById("ddns_username_th").innerHTML = "Domain Name";
+		document.getElementById("ddns_username_title").innerHTML = "Domain Name";
 		document.getElementById("ddns_password_th").innerHTML = "API Token";
 		document.getElementById("ddns_hostname_th").innerHTML = default_hostname_label;
 	}
 	else if (v == "WWW.TUNNELBROKER.NET") {
-		document.getElementById("ddns_username_th").innerHTML = "Account Name";
+		document.getElementById("ddns_username_title").innerHTML = "Account Name";
 		document.getElementById("ddns_password_th").innerHTML = "Update Key";
 		document.getElementById("ddns_hostname_th").innerHTML = "Tunnel ID";
 	}
+	else if (v == "DYNV6.COM") {
+		document.getElementById("ddns_username_title").innerHTML = `User Token`;  /*Untranslated*/
+		document.getElementById("ddns_password_th").innerHTML = "<#LANHostConfig_x_DDNSPassword_itemname#>";
+		document.getElementById("ddns_hostname_th").innerHTML = default_hostname_label;
+	}
 	else {
-		document.getElementById("ddns_username_th").innerHTML = "<#LANHostConfig_x_DDNSUserName_itemname#>";
+		document.getElementById("ddns_username_title").innerHTML = "<#LANHostConfig_x_DDNSUserName_itemname#>";
 		document.getElementById("ddns_password_th").innerHTML = "<#LANHostConfig_x_DDNSPassword_itemname#>";
 		document.getElementById("ddns_hostname_th").innerHTML = default_hostname_label;
 	}
@@ -1089,6 +1099,10 @@ function upload_cert_key(){
 		hide_upload_window();
 		show_cert_details();
 	}
+}
+
+function save_cacert_key(){
+	location.href = "cacert_key.tar";
 }
 
 function save_cert_key(){
@@ -1356,7 +1370,7 @@ function showDescTooltip(e){
 				<td id="ddns_hostname_x_value"><% nvram_get("ddns_hostname_x"); %></td>
 			</tr>
 			<tr>
-				<th id="ddns_username_th"><#LANHostConfig_x_DDNSUserName_itemname#></th>
+				<th id="ddns_username_title"><#LANHostConfig_x_DDNSUserName_itemname#></th>
 				<td><input type="text" maxlength="32" class="input_25_table" name="ddns_username_x" value="<% nvram_get("ddns_username_x"); %>" onKeyPress="return validator.isString(this, event)" autocomplete="off" autocorrect="off" autocapitalize="off"></td>
 			</tr>
 			<tr>
@@ -1381,12 +1395,6 @@ function showDescTooltip(e){
 				<th><#DDNS_verification_frequency#></th>
 				<td>
 					<input type="text" maxlength="5" class="input_6_table" name="ddns_regular_period" value="<% nvram_get("ddns_regular_period"); %>" autocorrect="off" autocapitalize="off"> <#Minute#>
-				</td>
-			</tr>
-			<tr style="display:none;">
-				<th>Forced update interval (in days)</th>
-				<td>
-					<input type="text" maxlength="3" name="ddns_refresh_x" class="input_3_table" value="<% nvram_get("ddns_refresh_x"); %>" onKeyPress="return validator.isNumber(this,event)">
 				</td>
 			</tr>
 			<tr style="display:none;">
@@ -1437,6 +1445,9 @@ function showDescTooltip(e){
 					<div style="display: flex;">
 						<div class="cert_status_title"><#vpn_openvpn_KC_expire#> :</div>
 						<div id="CAexpireOn" class="cert_status_val"></div>
+					</div>
+					<div>
+						<input class="button_gen" onclick="save_cacert_key();" type="button" value="<#btn_Export#>" />
 					</div>
 				</td>
 			</tr>

@@ -4359,14 +4359,6 @@ goTo.Update = function(){
 	$("#desktop_applyBtn_update").html(applyBtn);
 	$("#mobile_applyBtn_update").html(applyBtn);
 
-// Merlin-specific changes
-	$("#newVersion").val(systemVariable.newFwVersion.replace(/^(\d+)_+(\d+)_+(\d+)(_+\d+)$/, '$1.$2.$3$4'));
-	$("#currentVersion").val(httpApi.nvramGet(["firmver"]).firmver.replace(/\./g, '') + "." + httpApi.nvramGet(["buildno"]).buildno + "_" + httpApi.nvramGet(["extendno"]).extendno);
-	abortBtn = "<#CTL_next#>";
-	$("#desktop_applyBtn_update").remove();
-	$("#mobile_applyBtn_update").remove();
-//
-
 	if(systemVariable.isNewFw == 2 && systemVariable.forceLevel == 1){
 		$("#desktop_abortBtn_update").remove();
 		$("#mobile_abortBtn_update").remove();
@@ -5334,9 +5326,9 @@ goTo.EULA = function(){
 		apply.Policy();
 		return
 	}
-	const policyStatus = PolicyStatus()
+	PolicyStatus()
 		.then(data => {
-			if (data.EULA == "1") {
+			if (data.EULA_read == 1) {
 				goTo.PP();
 			} else {
 				const policy_page = document.querySelector('#policy_page');
@@ -5357,7 +5349,7 @@ goTo.PP = function () {
 		return
 	}
 
-	const policyStatus = PolicyStatus()
+	PolicyStatus()
 		.then(data => {
 			const policy_page = document.querySelector('#policy_page');
 			const qisPolicyPageComponent = new QisPolicyPageComponent({

@@ -18,9 +18,6 @@ endif
 CFLAGS	+= -s -O2
 LDFLAGS += -L$(TOP_PLATFORM)/nvram$(BCMEX)$(EX7) -lnvram ${EXTRA_NV_LDFLAGS}
 LDFLAGS += -L$(TOP)/shared -L$(INSTALLDIR)/shared/usr/lib -lshared
-ifeq ($(RTCONFIG_BCM_502L07P2),y)
-LDFLAGS += -L$(TOP_PLATFORM)/ethctl_lib -lethctl
-endif
 LDFLAGS += $(EXTRALDFLAGS)
 
 ifeq ($(RTCONFIG_STA_AP_BAND_BIND),y)
@@ -39,6 +36,18 @@ CFLAGS	+= -DBCMDBG
 
 ifeq ($(RTCONFIG_AMASDB),y)
 CFLAGS += -DAMASDB
+endif
+
+ifeq ($(HND_ROUTER_BE_4916), y)
+CFLAGS += -fcommon
+endif
+
+ifeq ($(RTCONFIG_TRUSTZONE),y)
+LDFLAGS += -L$(TOP)/ateed/ -latee
+endif
+
+ifeq ($(BUILD_NAME),$(filter $(BUILD_NAME),RT-BE82M GS-BE18000 GS-BE12000 GS7_PRO GT7))
+LDFLAGS += -L$(TOP)/libhostapi -lhostapi
 endif
 
 vpath %.c $(SRCBASE)/shared $(WLAN_ComponentSrcDirs)

@@ -151,6 +151,16 @@ const char* getawscertificate_template =
 "</getawscertificate>\r\n\r\n"
 ;
 
+const char* getawscertificate_newcert_template = 
+"<getawscertificate>\r\n"
+"<cusid>%s</cusid>\r\n"
+"<userticket>%s</userticket>\r\n"
+"<deviceid>%s</deviceid>\r\n"
+"<deviceticket>%s</deviceticket>\r\n"
+"<newcert>%d</newcert>\r\n"
+"</getawscertificate>\r\n\r\n"
+;
+
 const char* psr_sendmsg_template = 
 "<psr_sendmsg>\r\n"
 "<cusid>%s</cusid>\r\n"
@@ -166,6 +176,7 @@ const char* pns_sendmsg_fcm_template =
 "<deviceid>%s</deviceid>\r\n"
 "<deviceticket>%s</deviceticket>\r\n"
 "<message>%s</message>\r\n"
+"<ispush>%d</ispush>\r\n"
 "</pns_sendmsg_fcm>\r\n\r\n"
 ;
 
@@ -181,6 +192,54 @@ const char* ifttt_notification_template =
 "%s"
 ;
 
+const char* fbwifi2_reg_template = 
+"{ \"cusid\" : \"%s\","
+" \"deviceid\" : \"%s\","
+" \"deviceticket\" : \"%s\","
+" \"devicename\" : \"%s\","
+" \"hw_version\" : \"%s\","
+" \"sw_version\" : \"%s\","
+" \"bssids\" : %s,"
+" \"ssids\" : %s"
+"}"
+;
+
+const char* getprovision_pincode_reg_template = 
+"{ \"mac\" : \"%s\","
+" \"timestamp\" : \"%d\""
+"}"
+;
+
+const char* get_db_wireguard_template = 
+"{ \"cusid\" : \"%s\","
+" \"deviceid\" : \"%s\","
+" \"deviceticket\" : \"%s\","
+" \"routerDeviceid\" : \"%s\""
+"}"
+;
+
+const char* update_db_wireguard_template = 
+"{ \"cusid\" : \"%s\","
+" \"groupName\" : \"%s\","
+" \"deviceid\" : \"%s\","
+" \"deviceticket\" : \"%s\","
+" \"routerDeviceid\" : \"%s\","
+" \"role\" : \"%s\","
+" \"content\" : %s"
+"}"
+;
+
+const char* update_db_tunneltest_template = 
+"{ \"cusid\" : \"%s\","
+" \"deviceid\" : \"%s\","
+" \"deviceticket\" : \"%s\","
+" \"masterDeviceid\" : \"%s\","
+" \"slaveDeviceid\" : \"%s\","
+" \"type\" : \"%s\","
+" \"errorCode\" : \"%d\""
+"}"
+;
+
 const char* wb_custom_header_templ = 
 "Set-Cookie:ONE_VER=1_0; path=/; sid=%s; devicetype=%s; fwver=%s; dmapilevel=%d; apilevel=%d; modelname=%s";
 
@@ -188,5 +247,14 @@ const char* wb_custom_header_templ2 =
 "Set-Cookie:ONE_VER=1_0; path=/; sid=%s; devicetype=%s; fwver=%s; dmapilevel=%d; apilevel=%s; modelname=%s";
 
 const char* ifttt_notification_header_templ = 
+"Content-Type: application/json";
+
+const char* fbwifi2_reg_header_templ = 
+"Content-Type: application/json";
+
+const char* get_provision_pincode_header_templ = 
+"Content-Type: application/json";
+
+const char* get_db_header_templ = 
 "Content-Type: application/json";
 #endif

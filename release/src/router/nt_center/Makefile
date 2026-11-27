@@ -77,13 +77,12 @@ ifeq ($(BUILD_NAME),$(filter $(BUILD_NAME),RT-BE82M GS-BE18000 GS7_PRO))
 LDFLAGS += -L$(TOP)/libhostapi -lhostapi
 endif
 
-MDIRS = lib actMail
+MDIRS = lib
 
 ifeq ($(wildcard $(SRCBASE)/router/nt_center/*.c),)
 all:
 	-cp -f prebuild/$(BUILD_NAME)/Notify_Event2NC Notify_Event2NC
 	-cp -f prebuild/$(BUILD_NAME)/nt_center nt_center
-	-cp -f actMail/prebuild/$(BUILD_NAME)/nt_actMail actMail
 	-cp -f prebuild/$(BUILD_NAME)/nt_monitor nt_monitor
 	-cp -f lib/prebuild/$(BUILD_NAME)/libnt.so lib
 	-cp -f lib/prebuild/$(BUILD_NAME)/nt_db lib

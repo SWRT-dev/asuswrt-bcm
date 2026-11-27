@@ -24,7 +24,7 @@
 <script language="JavaScript" type="text/javascript" src="/validator.js"></script>
 <script language="JavaScript" type="text/javascript" src="/md5.js"></script>
 <script type="text/javascript" src="/form.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/asus_policy.js?v=4"></script>
+<script language="JavaScript" type="text/javascript" src="/js/asus_policy.js?v=5"></script>
 <style>
 .cancel{
 	border: 2px solid #898989;
@@ -184,51 +184,6 @@ var max_pwd_length = isSupport("MaxLen_http_passwd");
 
 var faq_href1 = "https://nw-dlcdnet.asus.com/support/forward.html?model=&type=Faq&lang="+ui_lang+"&kw=&num=105";
 var faq_href2 = "https://nw-dlcdnet.asus.com/support/forward.html?model=&type=Faq&lang="+ui_lang+"&kw=&num=111";
-
-
-function change_boostkey(_id){
-	var _nvram = httpApi.nvramGet(["turbo_mode"], true);
-	var _rcService = 'saveNvram';
-
-	if (_nvram.turbo_mode == _id) {
-		return false;
-	}
-
-
-	if(_id == '3' && (policy_status.TM == "0" || policy_status.TM_time == "")){
-		const policyModal = new PolicyModalComponent({
-			policy: "TM"
-		});
-		policyModal.show();
-		return false;
-	}
-
-	if(_id == "3"){
-		_boost_key = "3";
-		_rcService += ';restart_wrs;restart_firewall';
-	}
-
-	show_boostkey_desc(_id);
-
-	boost_id = _id;
-	httpApi.nvramSet({
-		"turbo_mode": _id,
-		"action_mode": "apply",
-		"rc_service": _rcService
-	});
-}
-
-function show_boostkey_desc(id) {
-	var desc = [ "<#BoostKey_LED_desc#>",
-		     "<#BoostKey_DFS_desc#>",
-		     "Enable/disable Aura RGB",
-		     "<#BoostKey_Boost_desc#>",
-		     "<#BoostKey_AURA_Shuffle_desc#>",
-		     "<#BoostKey_GeForce_desc#>" ];
-
-	if (desc[id] != undefined)
-		document.getElementById("boostkey_desc").innerHTML = "<span>" + desc[id] + "</span>";
-}
 
 var current_page = window.location.pathname.split("/").pop();
 var faq_index_tmp = get_faq_index(FAQ_List, current_page, 1);
@@ -550,22 +505,10 @@ function initial(){
 		$("#pincode").parent().parent().show();
 	}
 
-	if (boostKey_support) {
-		document.getElementById("boostkey_tr").style.display = "";
-
-		build_boostkey_options();
-		if (!ASUS_EULA.status("tm") &&
-		    ("<% nvram_get("turbo_mode"); %>" == "3")) {
-			httpApi.nvramSet({
-				"turbo_mode": '0',
-				"action_mode": "apply",
-				"rc_service": "restart_wrs;restart_firewall"
-			});
-			document.getElementById("boostkey_modes").value = "0";
-		}
-		show_boostkey_desc(<% nvram_get("turbo_mode"); %>);
+	if(isSupport("noWiFi")){
+		$("#pincode").parent().parent().hide();
+		$("#btn_ez_radiotoggle_tr").hide();
 	}
-
 }
 
 var time_zone_tmp="";
@@ -834,11 +777,6 @@ function applyRule(){
 			document.form.action_script.value = action_script_tmp;
 			document.form.submit();
 		}
-	}
-
-	if(isSupport("noWiFi")){
-		$("#pincode").parent().parent().hide();
-		$("#btn_ez_radiotoggle_tr").hide();
 	}
 }
 
@@ -1579,18 +1517,31 @@ function clean_scorebar(obj){
 }
 
 function check_sshd_enable(obj_value){
-	var state;
-
-	if (obj_value != 0)
-		state = "";
-	else
-		state = "none";
-
-	document.getElementById("remote_forwarding_tr").style.display = state;
-	document.getElementById("auth_keys_tr").style.display = state;
-	document.getElementById("sshd_password_tr").style.display = state;
-	document.getElementById("sshd_port_tr").style.display = state;
-	document.getElementById('SSH_Port_Suggestion1').style.display = state;
+	if(obj_value != 0){
+		document.getElementById('sshd_port_tr').style.display = "";
+		if(obj_value == 1){
+			document.getElementById('SSH_Port_Suggestion1').style.display = "";
+		}
+		else{
+			document.getElementById('SSH_Port_Suggestion1').style.display = "none";
+		}
+		//document.getElementById('remote_access_tr').style.display = "";		//hide remote access and remote forwarding temporally
+		//document.getElementById('remote_forwarding_tr').style.display = "";
+		//sshd_remote_access(document.form.sshd_remote);
+		//sshd_forward(document.form.sshd_forwarding);
+		document.getElementById('sshd_password_tr').style.display = "";
+		document.getElementById('auth_keys_tr').style.display = "";
+	}
+	else{
+		document.getElementById('sshd_port_tr').style.display = "none";
+		document.getElementById('SSH_Port_Suggestion1').style.display = "none";
+		//document.getElementById('remote_access_tr').style.display = "none";		//hide remote access and remote forwarding temporally
+		//document.getElementById('remote_access_port_tr').style.display = "none";
+		//document.getElementById('remote_forwarding_tr').style.display = "none";
+		//document.getElementById('remote_forwarding_port_tr').style.display = "none";
+		document.getElementById('sshd_password_tr').style.display = "none";
+		document.getElementById('auth_keys_tr').style.display = "none";
+	}
 }
 
 /*function sshd_remote_access(obj_value){
@@ -2205,29 +2156,6 @@ function check_password_length(obj){
 		showtext(document.getElementById("new_pwd_msg"),"");
 	}
 }
-
-
-function build_boostkey_options() {
-	var obj = document.form.boostkey_modes;
-	var current = "<% nvram_get("turbo_mode"); %>";
-
-	add_option(obj, "<#BoostKey_LED#>", 0, (current == "0" ? 1 : 0));
-	add_option(obj, "<#BoostKey_Aura_RGB#>", 2, (current == "2" ? 1 : 0));
-
-	var wl1_reg_mode = '<% nvram_get("wl1_reg_mode"); %>';
-
-	if(isSupport("triband")){
-		var wl2_reg_mode = '<% nvram_get("wl2_reg_mode"); %>';
-	}
-
-	if(wl1_reg_mode == 'h' || wl2_reg_mode == 'h'){
-		add_option(obj, "<#BoostKey_DFS#>", 1, (current == "1" ? 1 : 0));
-	}
-
-	if (isSwMode("rt"))
-		add_option(obj, "<#Game_Boost#>", 3, (current == "3" ? 1 : 0));
-}
-
 function Get_Component_reboot_schedule_ui(config){
 	const reboot_schedule_style = `<style>
 		.reboot_schedule_date .reboot_schedul_type_cntr{
@@ -2491,7 +2419,7 @@ function Get_Component_reboot_schedule_ui(config){
 						<td colspan="2">Persistent JFFS2 partition</td>
 					</tr>
 				</thead>
-				<tr style="display:none;">
+				<tr>
 					<th>Format JFFS partition at next boot</th>
 					<td>
 						<input type="radio" name="jffs2_format" value="1" <% nvram_match("jffs2_format", "1", "checked"); %>><#checkbox_Yes#>
@@ -2716,15 +2644,6 @@ function Get_Component_reboot_schedule_ui(config){
 						<input type="radio" name="uu_enable" class="input" value="1" <% nvram_match_x("", "uu_enable", "1", "checked"); %>><#checkbox_Yes#>
 						<input type="radio" name="uu_enable" class="input" value="0" <% nvram_match_x("", "uu_enable", "0", "checked"); %>><#checkbox_No#>
 					</td>
-				</tr>
-				<tr id="boostkey_tr" style="display:none;">
-					<th>Boost Key behaviour</th>
-					<td>
-						<select id="boostkey_modes" class="input_option" onchange="change_boostkey(this.value);">
-						</select>
-						<div id="boostkey_desc"></div>
-					</td>
-
 				</tr>
 				<tr id="pwrsave_tr">
 					<th align="right"><#usb_Power_Save_Mode#></th>

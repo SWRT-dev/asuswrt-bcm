@@ -46,56 +46,27 @@ PLATFORM_ROUTER:=
 
 export HND_ROUTER := $(if $(shell pwd | grep -e 'src-rt-[^/]*hnd'),y,)
 export HND_ROUTER_AX := $(if $(shell pwd | grep -e 'src-rt-[^/]*axhnd'),y,)
+export HND_ROUTER_BE := $(if $(shell pwd | grep -e 'src-rt-[^/]*behnd'),y,)
 export HND_ROUTER_AX_675X := $(if $(shell pwd | grep -e 'src-rt-5.02[^/]*axhnd.675x'),y,)
 export HND_ROUTER_AX_6756 := $(if $(shell pwd | grep -e 'src-rt-5.04[^/]*axhnd.675x'),y,)
 export HND_ROUTER_AX_6710 := $(if $(shell pwd | grep -e 'src-rt-5.02[^/]*p1axhnd.675x'),y,)
+export HND_ROUTER_BE_4916 := $(if $(shell pwd | grep -e 'src-rt-5.04[^/]*behnd.4916'),y,)
 export BCM_502L07P2 := $(if $(shell pwd | grep -e 'src-rt-5.02L.07p2[^/]*axhnd'),y,)
+
+ifeq ($(HND_ROUTER_BE_4916),y)
+export HND_ROUTER_AX := y
+endif
 
 ifeq ($(HND_ROUTER_AX_6710),y)
 HND_ROUTER_AX_675X=
 unexport HND_ROUTER_AX_675X
 endif
 
-ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
+ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
 ifeq (,$(wildcard ./chip_profile.tmp))
 include ./chip_profile.mak
-ifeq ($(MAKECMDGOALS),swrt-rax70)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX95Q_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX95Q_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-ty6201bcm)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX56U_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX56U_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-ty6201rtk)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX55_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX55_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-ty6202)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX56U_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX56U_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-mr60)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX56U_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX56U_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-ms60)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX56U_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX56U_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-tyax5400)
-export CUR_CHIP_PROFILE_TMP ?= TUF-AX5400_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= TUF-AX5400_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820a)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX55_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX55_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820b)
-export CUR_CHIP_PROFILE_TMP ?= RT-AX56U_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= RT-AX56U_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-rgma3062)
-export CUR_CHIP_PROFILE_TMP ?= TUF-AX3000_V2_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= TUF-AX3000_V2_CHIP_PROFILE_RAW
-else ifeq ($(MAKECMDGOALS),swrt-ty6201pro)
-export CUR_CHIP_PROFILE_TMP ?= TUF-AX3000_V2_CHIP_PROFILE
-export CUR_CHIP_PROFILE_RAW ?= TUF-AX3000_V2_CHIP_PROFILE_RAW
-else
 export CUR_CHIP_PROFILE_TMP ?= $(shell echo $(MAKECMDGOALS)_CHIP_PROFILE | tr a-z A-Z)
 export CUR_CHIP_PROFILE_RAW ?= $(shell echo $(MAKECMDGOALS)_CHIP_PROFILE_RAW | tr a-z A-Z)
-endif
 $(shell echo "CUR_CHIP_PROFILE=$($(CUR_CHIP_PROFILE_TMP))" > ./chip_profile.tmp)
 $(shell echo "CUR_CHIP_PROFILE=$($(CUR_CHIP_PROFILE_TMP))" > router/chip_profile.tmp)
 $(shell echo "CUR_CHIP_PROFILE_RAW=$($(CUR_CHIP_PROFILE_RAW))" >> ./chip_profile.tmp)
@@ -107,96 +78,30 @@ export CUR_CHIP_PROFILE_RAW
 endif
 
 -include .config
+
+ifeq ($(or $(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916)),y)
+-include sdk_profile.mak
+endif
+
 # declare the init var here. Don't include router's arch related var here due to it will break the multi-arch rules
 ifeq ($(HND_ROUTER),y)
-ifeq ($(MAKECMDGOALS),swrt-rax70)
-export BUILD_NAME ?= RT-AX95Q
-else ifeq ($(MAKECMDGOALS),swrt-ty6201bcm)
-export BUILD_NAME ?= RT-AX56U
-else ifeq ($(MAKECMDGOALS),swrt-ty6201rtk)
-export BUILD_NAME ?= RT-AX55
-else ifeq ($(MAKECMDGOALS),swrt-ty6202)
-export BUILD_NAME ?= RT-AX56U
-else ifeq ($(MAKECMDGOALS),swrt-mr60)
-export BUILD_NAME ?= RT-AX56U
-else ifeq ($(MAKECMDGOALS),swrt-ms60)
-export BUILD_NAME ?= RT-AX56U
-else ifeq ($(MAKECMDGOALS),swrt-tyax5400)
-export BUILD_NAME ?= TUF-AX5400
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820a)
-export BUILD_NAME ?= RT-AX55
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820b)
-export BUILD_NAME ?= RT-AX56U
-else ifeq ($(MAKECMDGOALS),swrt-rac2v1s)
-export BUILD_NAME ?= RT-AC86U
-else ifeq ($(MAKECMDGOALS),swrt-rax200)
-export BUILD_NAME ?= GT-AX11000
-else ifeq ($(MAKECMDGOALS),swrt-rax80)
-export BUILD_NAME ?= RT-AX88U
-else ifeq ($(MAKECMDGOALS),swrt-rgma3062)
-export BUILD_NAME ?= TUF-AX3000_V2
-else ifeq ($(MAKECMDGOALS),swrt-ty6201pro)
-export BUILD_NAME ?= TUF-AX3000_V2
-else
 export BUILD_NAME ?= $(shell echo $(MAKECMDGOALS) | tr a-z A-Z)
-endif
 export BUILD_NAME_SEC ?= $(BUILD_NAME)_sec
 export HND_SRC := $(shell pwd | sed 's/\(.*src-rt-.*hnd.*\).*/\1/')
 export BCM_WLIMPL
-ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
+ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
 ifeq ($(CUR_CHIP_PROFILE_RAW),62118G)
   export PROFILE ?= 9$(CUR_CHIP_PROFILE)G
+else ifeq ($(CUR_CHIP_PROFILE_RAW),6764)
+  export PROFILE ?= 9$(CUR_CHIP_PROFILE)GW_WL23D2D1GA_WLMLO
 else
   export PROFILE ?= 9$(CUR_CHIP_PROFILE)GW
 endif
 ifeq ($(TRUSTZONE), y)
 $(shell if grep -q "\# BUILD_SECURE_OS is not set" $(HND_SRC)/targets/$(PROFILE)/$(PROFILE).$(BUILD_NAME); then sed -i "s/\# BUILD_SECURE_OS is not set/BUILD_SECURE_OS=y\nBCM_OPTEE=y\nBCM_ARMTF=y/g" $(HND_SRC)/targets/$(PROFILE)/$(PROFILE).$(BUILD_NAME); fi)
 endif
-ifeq ($(MAKECMDGOALS),swrt-ty6201bcm)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201_BCM $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-ty6201rtk)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201_RTK $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-ty6202)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6202 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-mr60)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).MR60 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-ms60)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).MR60 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-tyax5400)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TYAX5400 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820a)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA2820A $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-rgma2820b)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA2820B $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-rgma3062)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA3062 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(MAKECMDGOALS),swrt-ty6201pro)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201PRO $(PROFILE) && cd $(HND_SRC))
-else ifneq ($(SWRT_NAME),)
-ifeq ($(SWRT_NAME),TY6201_BCM)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201_BCM $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),TY6201_RTK)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201_RTK $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),TY6202)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6202 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),MR60)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).MR60 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),MS60)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).MR60 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),TYAX5400)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TYAX5400 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),RGMA2820A)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA2820A $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),RGMA2820B)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA2820B $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),RGMA3062)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).RGMA3062 $(PROFILE) && cd $(HND_SRC))
-else ifeq ($(SWRT_NAME),TY6201PRO)
-$(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).TY6201PRO $(PROFILE) && cd $(HND_SRC))
-endif
-else
+
 $(shell cd $(HND_SRC)/targets/$(PROFILE) && ln -sf $(PROFILE).$(BUILD_NAME) $(PROFILE) && cd $(HND_SRC))
-endif
 include $(HND_SRC)/targets/$(PROFILE)/$(PROFILE)
 ifeq ($(BRCM_CHIP),4908)
 export BRCM_CHIP
@@ -213,6 +118,10 @@ endif # HND_ROUTER_AX_675X
 ifeq ($(CUR_CHIP_PROFILE_RAW),62118G)
 $(shell cd $(HND_SRC)/bcmdrivers/broadcom/net/wl && ln -sf impl$(BCM_IMPL) bcm9$(CUR_CHIP_PROFILE) && cd $(HND_SRC))
 $(shell cd $(HND_SRC)/bcmdrivers/broadcom/net/wl && ln -sf impl$(BCM_IMPL) bcm9$(BCM_CHIP) && cd $(HND_SRC))
+export SRCBASE := $(HND_SRC)/bcmdrivers/broadcom/net/wl/bcm9$(CUR_CHIP_PROFILE)/main/src
+else ifeq ($(CUR_CHIP_PROFILE_RAW),6764)
+$(shell cd $(HND_SRC)/bcmdrivers/broadcom/net/wl && ln -sf impl$(BCM_WLIMPL) bcm9$(CUR_CHIP_PROFILE) && cd $(HND_SRC))
+$(shell cd $(HND_SRC)/bcmdrivers/broadcom/net/wl && ln -sf impl$(BCM_WLIMPL) bcm9$(BCM_CHIP) && cd $(HND_SRC))
 export SRCBASE := $(HND_SRC)/bcmdrivers/broadcom/net/wl/bcm9$(CUR_CHIP_PROFILE)/main/src
 else
 $(shell cd $(HND_SRC)/bcmdrivers/broadcom/net/wl && ln -sf impl$(BCM_WLIMPL) bcm9$(BCM_CHIP) && cd $(HND_SRC))
@@ -277,8 +186,32 @@ ifneq ($(BETA),)
 KERNEL_VER := $(KERNEL_VER_BETA)
 endif
 
+REPO_RESULT := $(shell repo list 2>&1 > /dev/null && echo y)
+export UNDER_REPO_ENV := $(shell echo "$(REPO_RESULT)" | tail -c 2)
+ifeq ($(UNDER_REPO_ENV),y)
+export ASUSWRT_SRC_GIT := "--git-dir=../../.git"
+export BRANCH := $(shell git $(ASUSWRT_SRC_GIT) branch)
+ifeq ($(findstring (no branch),$(BRANCH)),(no branch))
+export BRANCH := $(shell git $(ASUSWRT_SRC_GIT) branch -a | grep '\->' | head -n 1 | awk '{print $$1}' | sed 's/remotes\/m\///g')
+endif
+export CURRENT_BRANCH := $(shell git $(ASUSWRT_SRC_GIT) branch | grep "*" | sed 's/* //g')
+ifeq ($(findstring (no branch),$(CURRENT_BRANCH)),(no branch))
+export CURRENT_BRANCH := $(shell git $(ASUSWRT_SRC_GIT) branch -a | grep '\->' | head -n 1 | awk '{print $$1}' | sed 's/remotes\/m\///g')
+endif
+SDK_EXTENDNO := $(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{5\}\)[0-9a-z]*,\1,")
+SDKEXTENDNO1 =$(shell git log --pretty=oneline | wc -l)
+SDK_IDENT := $(shell tail -n 1 sdk_version 2> /dev/null | awk '{print $$1}')
+ifneq ($(SDK_IDENT),)
+SDK_ALIAS := _$(SDK_IDENT)
+else
+SDK_ALIAS :=
+endif
+export SDKEXTEND := _$(SDKEXTENDNO1)-g$(SDK_EXTENDNO)$(SDK_ALIAS)
+else
+export ASUSWRT_SRC_GIT :=
 export BRANCH := $(shell git branch)
 export CURRENT_BRANCH := $(shell git branch | grep "*" | sed 's/* //g')
+endif
 
 ifneq ($(RCNO),)
 RCSTRING:=rc$(RCNO)
@@ -307,9 +240,9 @@ else
 EXSTRING:=$(LBSTRING)
 endif
 ifneq ($(FW_JUMP),)
-export EXTENDNO := $(SWRTVER)-g$(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
+export EXTENDNO := $(SWRTVER)-g$(shell git $(ASUSWRT_SRC_GIT) log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
 else
-export EXTENDNO := $(SWRTVER)-g$(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
+export EXTENDNO := $(SWRTVER)-g$(shell git $(ASUSWRT_SRC_GIT) log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
 endif
 endif
 export SWRTEXTENDNO:= $(shell expr $(EXTENDNO1) + $(RC_EXT_NO))
@@ -318,22 +251,22 @@ ifeq ($(EXTENDNO),)
 export EXTENDNO := $(SWRTVER)-g$(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")
 endif
 
-export SWPJNAME := $(shell git branch | grep "*" | grep "swpj-" | sed 's/.*swpj-//g')
+export SWPJNAME := $(shell git $(ASUSWRT_SRC_GIT) branch | grep "*" | grep "swpj-" | sed 's/.*swpj-//g')
 
 ifneq ($(SWPJNAME),)
 export SWPJVERNO := $(shell cat $(SRCBASE)/router/APP-IPK/$(SWPJNAME)/CONTROL/control | grep "Version:" | sed 's/Version: //g')
-export SWPJEXTENDNO := $(shell git describe --match swpj_$(SWPJNAME)_$(SWPJVERNO) | sed 's/swpj_$(SWPJNAME)_$(SWPJVERNO)-//g')
+export SWPJEXTENDNO := $(shell git $(ASUSWRT_SRC_GIT) describe --match swpj_$(SWPJNAME)_$(SWPJVERNO) | sed 's/swpj_$(SWPJNAME)_$(SWPJVERNO)-//g')
 ifneq ($(SWPJVERNO),)
 export SWPJVER := $(SWPJNAME)_$(SWPJVERNO)_
-export SWPJEXTENDNO := $(shell git describe --match swpj_$(SWPJNAME)_$(SWPJVER) | sed 's/swpj_$(SWPJNAME)_$(SWPJVER)-//g')
+export SWPJEXTENDNO := $(shell git $(ASUSWRT_SRC_GIT) describe --match swpj_$(SWPJNAME)_$(SWPJVER) | sed 's/swpj_$(SWPJNAME)_$(SWPJVER)-//g')
 endif
 
-export SWPJEXTENDNO := $(shell git describe --match swpj_$(SWPJNAME)_$(SWPJVERNO) | sed 's/swpj_$(SWPJNAME)_$(SWPJVERNO)-//g')
+export SWPJEXTENDNO := $(shell git $(ASUSWRT_SRC_GIT) describe --match swpj_$(SWPJNAME)_$(SWPJVERNO) | sed 's/swpj_$(SWPJNAME)_$(SWPJVERNO)-//g')
 
 ifneq ($(SWPJEXTENDNO),)
 export EXTENDNO := $(SWPJEXTENDNO)
 else
-export EXTENDNO := $(SWRTVER)-g$(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")
+export EXTENDNO := $(SWRTVER)-g$(shell git $(ASUSWRT_SRC_GIT) log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")
 endif
 endif
 
@@ -351,6 +284,7 @@ ifeq ($(HND_ROUTER),y)
 export CONFIG_BCMWL5=y
 export CONFIG_LINUX26=y
 	# its multi-arch in 94908, specify ARCH in kbuild result bad
+export IFADDRS_LINKS=$(SRCBASE)/router/libusbmuxd-2.0.2/common/ifaddrs.c $(SRCBASE)/router/minidlna/ifaddrs.c $(SRCBASE)/router/miniupnpd/ifaddrs.c $(SRCBASE)/router/wsdd2/ifaddrs.c
 endif
 #-include .config
 #
@@ -362,20 +296,24 @@ include ./platform.mak
 -include ./model-desc.mak
 
 ifeq ($(HND_ROUTER),y)
-ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
+ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916),$(HND_ROUTER_AX_6710),$(BCM_502L07P2)),y)
 include ./build/Makefile
 else
 include ./make.hndrt
 endif
-ifeq ($(HND_ROUTER_AX_6756),y)
+ifeq ($(or $(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916)),y)
+ifeq ($(ASUSWRT_BRCM_SDK_VERSION),$(filter $(ASUSWRT_BRCM_SDK_VERSION),WIFI7_SDK_20250506))
+export LINUXDIR := $(HND_SRC)/kernel/linux-5.15
+else
 export LINUXDIR := $(HND_SRC)/kernel/linux-4.19
+endif
 else
 export LINUXDIR := $(HND_SRC)/kernel/linux-4.1
 endif
 export CROSS_COMPILER_PREFIX := arm-glibc-
 ifeq ($(HND_ROUTER_AX),y)
 export DHD_DIR := sys
-ifeq ($(HND_ROUTER_AX_6756),y)
+ifeq ($(or $(HND_ROUTER_AX_6756),$(HND_ROUTER_BE_4916)),y)
 export DONGLE_DIR := main
 else
 export DONGLE_DIR := 43684
@@ -424,7 +362,11 @@ endif
 export $(MODEL):=y
 endif
 
-ifneq ($(filter-out n,$(and $(HND_ROUTER_AX_6756),$(BCM_MFG)) $(WL_TEST)),)
+ifeq ($(ASUSWRT_BRCM_SDK_VERSION),WIFI7_SDK_20250506)
+CFLAGS += -D$(ASUSWRT_BRCM_SDK_VERSION)
+endif
+
+ifneq ($(filter-out n,$(and $(HND_ROUTER_AX_6756),$(BCM_MFG)) $(and $(HND_ROUTER_BE_4916),$(BCM_MFG)) $(WL_TEST)),)
 export WLTEST := 1
 endif
 ifneq ($(SWRT_NAME),)
@@ -467,7 +409,7 @@ BUILD_USER ?= $(shell whoami)
 ifneq ($(findstring $(BUILD_USER), paldier iss),)
 BUILD_INFO := SWRTdev
 else
-BUILD_INFO := $(shell git log --pretty="%h" -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")
+BUILD_INFO := $(shell git $(ASUSWRT_SRC_GIT) log --pretty="%h" -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")
 endif
 
 ifeq ($(CONFIG_LINUX26),y)
@@ -484,7 +426,7 @@ else ifneq ($(CUSTOM_MODEL),)
 export IMGNAME := $(CUSTOM_MODEL)_$(KERNEL_VER).$(FS_VER)_$(SERIALNO)_$(SWPJVER)$(EXTENDNO)$(ISPCTRL_POSTFIX)
 else
 #export IMGNAME := $(BUILD_NAME)_$(KERNEL_VER).$(FS_VER)_$(SERIALNO)_$(SWPJVER)$(EXTENDNO)$(ISPCTRL_POSTFIX)
-export IMGNAME := $(KERNEL_VER).$(FS_VER)_$(SWRTVER)_$(SWRTEXTENDNO)-g$(shell git log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
+export IMGNAME := $(KERNEL_VER).$(FS_VER)_$(SWRTVER)_$(SWRTEXTENDNO)-g$(shell git $(ASUSWRT_SRC_GIT) log --pretty=format:'%h' -n 1|sed -e "s,\([0-9a-z]\{7\}\)[0-9a-z]*,\1,")$(EXSTRING)
 endif
 
 ifeq ($(OPDBG),y)
@@ -862,8 +804,10 @@ endif
 	echo ""
 	
 ifeq ($(HND_ROUTER),y)
+	@rm -f $(IFADDRS_LINKS)
 	@rm -rf image
 	@ln -sf targets/${PROFILE} image
+	-$(MAKE) -C router strips
 	$(MAKE) buildimage
 #	@rm -rf targets/${PROFILE}/*cferom*
 else
@@ -2123,7 +2067,7 @@ define RouterOptions
 		sed -i "/RTCONFIG_ADV_RAST/d" $(1); \
 		echo "RTCONFIG_ADV_RAST=y" >>$(1); \
 	fi;
-	if [ "$(BCN_RPT)" = "y" ]; then \
+	if [ "$(BCN_RPT)" = "y" ] && [ "$(BCM_MFG)" != "y" ]; then \
 		sed -i "/RTCONFIG_BCN_RPT/d" $(1); \
 		echo "RTCONFIG_BCN_RPT=y" >>$(1); \
 		sed -i "/RTCONFIG_11K_RCPI_CHECK/d" $(1); \
@@ -2134,8 +2078,10 @@ define RouterOptions
 				echo "RTCONFIG_MC_BCN_RPT=y" >>$(1); \
 			fi; \
 		fi; \
+		sed -i "/RTCONFIG_NBR_RPT/d" $(1); \
+		echo "RTCONFIG_NBR_RPT=y" >>$(1); \
 	fi;
-	if [ "$(NBR_RPT)" = "y" ]; then \
+	if [ "$(NBR_RPT)" = "y" ] && [ "$(BCM_MFG)" != "y" ]; then \
 		sed -i "/RTCONFIG_NBR_RPT/d" $(1); \
 		echo "RTCONFIG_NBR_RPT=y" >>$(1); \
 	fi;
@@ -2433,6 +2379,10 @@ define RouterOptions
 		echo "# RTCONFIG_FORCE_AUTO_UPGRADE is not set" >>$(1); \
 		sed -i "/RTCONFIG_CAPTCHA/d" $(1); \
 		echo "RTCONFIG_CAPTCHA=y" >>$(1); \
+		if [ "$(ECC256)" = "y" ]; then \
+			sed -i "/RTCONFIG_ECC256/d" $(1); \
+			echo "RTCONFIG_ECC256=y" >>$(1); \
+		fi; \
 	else \
 		sed -i "/RTCONFIG_FTP_SSL/d" $(1); \
 		echo "# RTCONFIG_FTP_SSL is not set" >>$(1); \
@@ -2963,6 +2913,10 @@ define RouterOptions
 	if [ "$(TUF_UI)" = "y" ]; then \
 		sed -i "/RTCONFIG_TUF_UI/d" $(1); \
 		echo "RTCONFIG_TUF_UI=y" >>$(1); \
+	fi;
+	if [ "$(PROART_UI)" = "y" ]; then \
+		sed -i "/RTCONFIG_PROART_UI/d" $(1); \
+		echo "RTCONFIG_PROART_UI=y" >>$(1); \
 	fi;
 	if [ "$(DASHBOARD)" = "y" ]; then \
 		sed -i "/RTCONFIG_DASHBOARD/d" $(1); \
@@ -5321,7 +5275,7 @@ define BusyboxOptions
 		sed -i "/CONFIG_FEATURE_PS_LONG/d" $(1); \
 		echo "CONFIG_FEATURE_PS_LONG=y" >>$(1); \
 	fi;
-	if [ "$(HND_ROUTER_AX_6756)" = "y" ]; then \
+	if [ "$(HND_ROUTER_AX_6756)" = "y" ] || [ "$(HND_ROUTER_BE_4916)" = "y" ]; then \
 		sed -i "/CONFIG_SHA256SUM/d" $(1); \
 		echo "CONFIG_SHA256SUM=y" >>$(1); \
 		sed -i "/CONFIG_CHROOT/d" $(1); \
@@ -6251,6 +6205,10 @@ fi;
 	else \
 		echo "# CONFIG_NFCM is not set" >> $(1); \
 	fi; \
+	if [ "$(HND_ROUTER_BE_4916)" = "y" ]; then \
+		sed -i "/CONFIG_NF_CT_NETLINK_HELPER/d" $(1); \
+		echo "# CONFIG_NF_CT_NETLINK_HELPER is not set" >>$(1); \
+	fi; \
 	if [ "$(BWDPI)" = "y" ] && [ "$(LANTIQ)" = "y" ]; then \
 		sed -i "/CONFIG_NF_CONNTRACK_EVENTS/d" $(1); \
 		echo "CONFIG_NF_CONNTRACK_EVENTS=y" >>$(1); \
@@ -6315,6 +6273,11 @@ fi;
 	if [ "$(DEBUGFS)" = "y" ]; then \
 		sed -i "/CONFIG_DEBUG_FS/d" $(1); \
 		echo "CONFIG_DEBUG_FS=y" >>$(1); \
+		if [ "$(ASUSWRT_BRCM_SDK_VERSION)" = "WIFI7_SDK_20250506" ]; then \
+		echo "CONFIG_DEBUG_FS_ALLOW_ALL=y" >>$(1); \
+		echo "# CONFIG_DEBUG_FS_DISALLOW_MOUNT is not set" >>$(1); \
+		echo "# CONFIG_DEBUG_FS_ALLOW_NONE is not set" >>$(1); \
+		fi; \
 		sed -i "/CONFIG_USB_MON/d" $(1); \
 		echo "CONFIG_USB_MON=m" >>$(1); \
 		if [ "$(ARM)" = "y" ]; then \
@@ -6330,6 +6293,9 @@ fi;
 			echo "# CONFIG_LKDTM is not set" >>$(1); \
 			sed -i "/CONFIG_DYNAMIC_DEBUG/d" $(1); \
 			echo "# CONFIG_DYNAMIC_DEBUG is not set" >>$(1); \
+			if [ "$(ASUSWRT_BRCM_SDK_VERSION)" = "WIFI7_SDK_20250506" ]; then \
+			echo "# CONFIG_DYNAMIC_DEBUG_CORE is not set" >>$(1); \
+			fi; \
 		fi; \
 	fi; \
 	if [ "$(BONDING)" = "y" ]; then \
@@ -6712,6 +6678,12 @@ fi;
 		echo "# CONFIG_BCM_PHY_LANAI_A0 is not set" >>$(1); \
 		sed -i "/CONFIG_BCM_PHY_XPHY/d" $(1); \
 		echo "# CONFIG_BCM_PHY_XPHY is not set" >>$(1); \
+		if [ "$(ASUSWRT_BRCM_SDK_VERSION)" = "WIFI7_SDK_20250506" ]; then \
+		echo "# CONFIG_BCM_PHY_XPHY_16 is not set" >>$(1); \
+		echo "# CONFIG_BCM_PHY_XPHY_8 is not set" >>$(1); \
+		else \
+		echo "# CONFIG_BCM_PHY_XPHY is not set" >>$(1); \
+		fi; \
 		if [ "$(BUILD_NAME)" = "GT7" ]; then \
 			sed -i "/CONFIG_BCM_PHY_NIIHAU_A0/d" $(1); \
 			echo "CONFIG_BCM_PHY_NIIHAU_A0=y" >>$(1); \
@@ -7031,7 +7003,7 @@ ETJ etj:
 	$(call save_src_config,$@,_CFG)
 	$(MAKE) bin
 
-ET12 et12 XT12 xt12 XD4PRO xd4pro XT8PRO xt8pro BM68 bm68 XT8_V2 xt8_v2 ET8PRO et8pro ET8_V2 et8_v2 GT10 gt10 XD6_V2 xd6_v2 BR63 br63 BC109 bc109 BC105 bc105 EBG19 ebg19 EBG15 ebg15: 
+ET12 et12 XT12 xt12 XD4PRO xd4pro XT8PRO xt8pro BM68 bm68 XT8_V2 xt8_v2 ET8PRO et8pro ET8_V2 et8_v2 GT10 gt10 XD6_V2 xd6_v2 BR63 br63 BC109 bc109 BC105 bc105 EBG19 ebg19 EBG15 ebg15 BT12 bt12 BT10 bt10 BQ16 bq16 BQ16_PRO bq16_pro XC5 xc5 eba63 GS7_PRO gs7_pro GT7 gt7:
 	$(call save_src_config, $@,_CFG)
 ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX)),y)
 	@echo "Copy router-sysdep.$(lowercase_B) content"
@@ -7164,6 +7136,11 @@ ifneq ($(PLATFORM_ROUTER),)
 endif
 	$(MAKE) -C router $@
 
+gen_target_date:
+	sed -i "s/#define RT_BUILD_INFO.*$$/#define RT_BUILD_INFO \"$(BUILD_TIME) $(BUILD_USER)@$(BUILD_INFO)\"/g" router/shared/version.h
+	@$(MAKE) shared-install
+	@$(MAKE) gen_target
+
 gen_prebuilt:
 	-mkdir -p $(PBDIR)
 	$(MAKE) -f upb.mak PBDIR=${PBDIR}
@@ -7201,7 +7178,7 @@ endif
 
 get_extendno:
 	#@if [ "$(ID)" = "" ]; then echo "No ID is assigned"; exit 1; fi
-	git log --pretty=oneline asuswrt_$(KERNEL_VER).$(FS_VER).$(SERIALNO)..$(ID) | wc -l
+	git $(ASUSWRT_SRC_GIT) log --pretty=oneline asuswrt_$(KERNEL_VER).$(FS_VER).$(SERIALNO)..$(ID) | wc -l
 	@echo $(RC_EXT_NO)
 	@echo $(EXTENDNO)
 
@@ -7225,7 +7202,7 @@ get_extendno:
 	$(MAKE) $*-clean $*
 
 %-tags: dummy
-	@[ ! -d router/$* ] || $(if $(QCA),TMPDIR=.) ctags -a -R $(CTAGS_EXCLUDE_OPT) $(SRC_ROOT)/router/$*
+	@[ ! -d router/$* ] || ctags -a -R $(CTAGS_EXCLUDE_OPT) $(SRC_ROOT)/router/$*
 
 #
 # check extendno

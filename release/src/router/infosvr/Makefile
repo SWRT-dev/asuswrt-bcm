@@ -40,6 +40,9 @@ endif
 
 ifeq ($(RTCONFIG_AMAS),y)
 LDFLAGS += -L$(TOP)/openssl -lcrypto -lssl
+ifeq ($(RTCONFIG_OPENSSL35),y)
+LDFLAGS += -L$(TOP)/openssl11-compat -l:libcrypto.so.1.1 -l:libssl.so.1.1
+endif
 LDFLAGS += -L$(TOP)/json-c/.libs -ljson-c
 ifeq ($(RTCONFIG_LLDPD_1_0_11),y)
 LLDPD_DIR = $(TOP)/lldpd-1.0.11
@@ -59,6 +62,10 @@ ifeq ($(HND_ROUTER_AX), y)
 CFLAGS += -I$(SRCBASE)/../components/proto/include -I$(SRCBASE)/../components/wlioctl/include
 endif
 
+ifeq ($(BUILD_NAME),$(filter $(BUILD_NAME),RT-BE82M GS-BE18000 GS-BE12000 GS7_PRO GT7))
+LDFLAGS += -L$(TOP)/libhostapi -lhostapi
+endif
+
 all: infosvr
 
 clean:
@@ -75,11 +82,10 @@ install: all
 	install infosvr $(INSTALLDIR)/usr/sbin
 
 
-infosvr: ./infosvr.o ./common.o ./packet.o ./interface.o ./storage.o
+infosvr: ./infosvr.o ./common.o ./packet.o ./storage.o
 	$(CC) -o $@ $^ $(LDFLAGS) $(CFLAGS)
 
 ifneq ($(wildcard ./prebuild/$(BUILD_NAME)/interface.o),)
 interface.o:
 	@-cp -f ./prebuild/$(BUILD_NAME)/interface.o .
 endif
-

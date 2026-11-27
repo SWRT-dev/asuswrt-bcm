@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <shared.h>
 
 #define NFCM_TIME_PERIOD (5)
 

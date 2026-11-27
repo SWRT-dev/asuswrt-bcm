@@ -122,10 +122,23 @@ extern int vpnc_set_iif_routing_rule(const int vpnc_idx, const char* br_ifname);
 #ifdef RTCONFIG_TPVPN
 #define TPVPN_PSZ_HMA       "hma"
 #define TPVPN_PSZ_NORDVPN   "nordvpn"
+#define TPVPN_PSZ_SUFRSHARK PROTO_SURFSHARK
 #define TPVPN_FILE_LOCK     "tpvpn"
+
+#define TPVPN_STS_ERROR    -1
+#define TPVPN_STS_STOP      0
+#define TPVPN_STS_INIT      1
+#define TPVPN_STS_DONE      2
+#define TPVPN_STS_2FA       3
+#define TPVPN_ERRNO_NONE    0
+#define TPVPN_ERRNO_AUTH    1
+#define TPVPN_ERRNO_SERVER  2
+#define TPVPN_ERRNO_KEYFULL 3
+#define TPVPN_ERRNO_CONFIG  4
+#define TPVPN_ERRNO_NET     5
 #endif
 
-#if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_WIREGUARD)
+#if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_WIREGUARD) || defined(RTCONFIG_NORDVPN) || defined(RTCONFIG_SURFSHARK)
 #define WG_SERVER_MAX  2
 #define WG_SERVER_CLIENT_MAX   10
 #define WG_CLIENT_MAX  5
@@ -142,4 +155,33 @@ extern int is_wgc_connected(int unit);
 #define VPNC_IPSET_PREFIX   "vpnc_ipset"
 #endif
 
+#ifdef RTCONFIG_WIREGUARD
+typedef enum wg_type{
+        WG_TYPE_SERVER = 0,
+        WG_TYPE_CLIENT
+}wg_type_t;
+
+enum {
+        WG_NF_DEL = 0,
+        WG_NF_ADD
+};
+#if defined(RTCONFIG_HND_ROUTER_AX_6756) || defined(RTCONFIG_HND_ROUTER_BE_4916) || defined(RTCONFIG_BCM_502L07P2) || defined(RTCONFIG_HND_ROUTER_AX_675X)
+#define WG_DIR_CONF    "/etc/wg"
+typedef enum {
+        WG_PORT_DST = 0,
+        WG_PORT_SRC,
+        WG_PORT_BOTH,
+}wg_port_t;
+extern void hnd_skip_wg_port(int add, int port, wg_port_t type);
+extern void hnd_skip_wg_network(int add, const char* net);
+extern void hnd_skip_wg_all_lan(int add);
+extern int _wg_check_same_port(wg_type_t type, int unit, int port);
 #endif
+#endif
+
+#ifdef RTCONFIG_WIREGUARD
+extern void reset_wgc_setting(int unit);
+#endif
+
+#endif
+

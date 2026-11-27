@@ -352,7 +352,7 @@ static void address_format_checker(int *type, char *old, char *new, int len)
 	if (sscanf(g, "%02X:%02X:%02X:%02X:%02X:%02X",&s[0],&s[1],&s[2],&s[3],&s[4],&s[5]) == 6) {
 #ifdef RTCONFIG_AMAS
 		QOSLOG("address_format_checker");
-		if (amas_lib_device_ip_query(old, new)) {
+		if (amas_lib_device_ip_query(old, NULL, new)) {
 			*type = TYPE_IP;
 			QOSLOG("is_ip=%d, is_mac=%d, is_range=%d, type=%d, new=%s", is_ip, is_mac, is_range, *type, new);
 			return;
@@ -409,8 +409,8 @@ static unsigned calc(unsigned bw, unsigned pct)
 void del_EbtablesRules(void)
 {
 	/* Flush all rules in nat table of ebtable*/
-	if (module_loaded("ebtable_nat"))
-		eval("ebtables", "-t", "nat", "-F");
+	eval("ebtables", "-t", "nat", "-F");
+
 	etable_flag = 0;
 }
 
@@ -736,6 +736,9 @@ static int add_qos_rules(char *pcWANIF)
 #endif
 		get_qos_prefix(unit, prefix);
 
+		// move chain buffer here to avoid mangle_rule broken issue
+		snprintf(chain, sizeof(chain), "QOSO%d", unit);	// chain name
+
 		inuse = sticky_enable = 0;
 		if (nvram_pf_match(prefix, "sticky", "0"))
 			sticky_enable = 1;
@@ -783,7 +786,6 @@ static int add_qos_rules(char *pcWANIF)
 			class_num |= gum;
 			down_class_num |= gum;	// for download
 
-			snprintf(chain, sizeof(chain), "QOSO%d", unit);	// chain name
 			snprintf(end , sizeof(end), " -j CONNMARK %s 0x%x/0x%x\n", action, class_num, QOS_MASK);	// CONNMARK string
 			snprintf(end2, sizeof(end2), " -j RETURN\n");
 
@@ -841,7 +843,7 @@ static int add_qos_rules(char *pcWANIF)
 			char *tmp_trans, *q_min, *q_max;
 			long min = 0, max =0;
 
-			strlcpy(tmp, transferred, sizeof(tmp));
+			sprintf(tmp, "%s", transferred);
 			tmp_trans = tmp;
 			q_min = strsep(&tmp_trans, "~");
 			q_max = tmp_trans;
@@ -854,7 +856,7 @@ static int add_qos_rules(char *pcWANIF)
 
 				if (strcmp(q_max,"") == 0) // q_max == NULL
 					sprintf(conn, "-m connbytes --connbytes %ld:%s --connbytes-dir both --connbytes-mode bytes", min*1024, q_max);
-				else { // q_max != NULL
+				else {// q_max != NULL
 					max = atol(q_max);
 					sprintf(conn, "-m connbytes --connbytes %ld:%ld --connbytes-dir both --connbytes-mode bytes", min*1024, max*1024-1);
 				}
@@ -1421,7 +1423,7 @@ static int start_tqos(void)
 				fprintf(f, "# ingress %d: %u%%\n", i, rate);
 				fprintf(f,"\t$TCADL parent 2:1 classid 2:%d htb rate %ukbit %s prio %d quantum %u\n", x, calc(bw, rate), burst_leaf, (i >= 6) ? 7 : (i + 1), mtu);
 				fprintf(f,"\t$TQADL parent 2:%d handle %d: $SCH\n", x, x);
-				fprintf(f,"\t$TFADL parent 2: prio %d protocol ip u32 match mark %d 0x%x flowid 2:%d\n", x, i + 1, QOS_MASK, x);
+				fprintf(f,"\t$TFADL parent 2: prio %d u32 match mark %d 0x%x flowid 2:%d\n", x, i + 1, QOS_MASK, x);
 #else
 				x = i + 1;
 				fprintf(f,
@@ -2364,6 +2366,9 @@ int add_iQosRules(char *pcWANIF)
 		/* Bandwidthh limiter */
 		status = add_bandwidth_limiter_rules(pcWANIF);
 		break;
+	case 8:
+		/* BCM Traffic Manager */
+		return -1;
 	default:
 		/* Unknown QoS type */
 		_dprintf("%s: unknown qos_type %d, pcWANIF %s\n",
@@ -2555,6 +2560,16 @@ int start_iQos(void)
 		if (nvram_get_int("re_mode") == 1)
 			status = start_bandwidth_limiter_AMAS_WGN();
 		break;
+#ifdef HND_ROUTER
+	case 9:
+		status = start_cake();
+		break;
+#if defined(BCM4912) || defined(RTCONFIG_HND_ROUTER_BE_4916)
+	case 8:
+		status = start_bcm_tm();
+		break;
+#endif
+#endif
 	default:
 		/* Unknown QoS type */
 		_dprintf("%s: unknown qos_type %d\n",
@@ -2604,3 +2619,295 @@ void ForceDisableWLan_bw(void)
 	}
 	QOSDBG("[BWLIT] ALL Guest Netwok of Bandwidth Limiter has been Didabled.\n");
 }
+
+#ifdef HND_ROUTER
+
+int start_cake(void)
+{
+	unsigned int ibw, obw;
+	FILE *f;
+	char overheadstr[32];
+	char ibwstr[32];
+	char obwstr[32];
+	char *mode;
+	char nvnat[16];
+	int nat;
+
+	if((f = fopen("/etc/cake-qos.conf", "w")) == NULL) return -2;
+
+	switch (nvram_get_int("qos_atm")) {
+		case 0:
+			mode = "";
+			break;
+		case 1:
+			mode = "atm";
+			break;
+		case 2:
+			mode = "ptm";
+			break;
+		default:
+			mode = "";
+	}
+
+	ibw = strtoul(nvram_safe_get("qos_ibw"), NULL, 10);
+	obw = strtoul(nvram_safe_get("qos_obw"), NULL, 10);
+
+	if (ibw == 0)
+		*ibwstr = '\0';
+	else
+		snprintf(ibwstr, sizeof(ibwstr), "bandwidth %dkbit", ibw);
+
+	if (obw == 0)
+		*obwstr = '\0';
+	else
+		snprintf(obwstr, sizeof(obwstr), "bandwidth %dkbit", obw);
+
+	snprintf(overheadstr, sizeof(overheadstr), "overhead %d mpu %d", nvram_get_int("qos_overhead"), nvram_get_int("qos_mpu"));
+
+	const char *wan_ifname = get_wan_ifname(wan_primary_ifunit());
+
+	snprintf(nvnat, sizeof (nvnat), "wan%d_nat_x", wan_primary_ifunit());
+	nat = nvram_get_int(nvnat);
+
+	/* Config parameters */
+	fprintf(f,
+		"#!/bin/sh\n\n"
+		"ULIF='%s'\n"
+		"DLIF='%s'\n"
+		"MIF='ifb4%s'\n"
+		"ULBW='%s'\n"
+		"DLBW='%s'\n"
+		"OVERHEAD='%s'\n"
+		"FRAMING='%s'\n"
+		"ULPRIOQUEUE='diffserv3'\n"
+		"DLPRIOQUEUE='besteffort'\n"
+		"ULOPTIONS='%s dual-srchost'\n"
+		"DLOPTIONS='%s wash dual-dsthost ingress'\n",
+
+		wan_ifname,
+		wan_ifname,
+		wan_ifname,
+		obwstr,
+		ibwstr,
+		overheadstr,
+		mode,
+		(nat ? "nat" : ""),
+		(nat ? "nat" : "")
+	);
+
+	append_custom_config("cake-qos.conf",f);
+	fclose(f);
+
+
+	if((f = fopen(qosfn, "w")) == NULL) return -2;
+
+	/* Stop/start rules */
+	fprintf(f,
+		"#!/bin/sh\n"
+		"source /etc/cake-qos.conf\n\n"
+
+		"case \"$1\" in\n"
+		"start)\n"
+		"# Upload\n"
+		"\ttc qdisc add dev $ULIF root cake $ULPRIOQUEUE $ULBW $OVERHEAD $FRAMING $ULOPTIONS 2>/dev/null\n\n"
+
+		"# Download\n"
+		"\tip link add name $MIF type ifb 2>/dev/null\n"
+		"\ttc qdisc add dev $DLIF handle ffff: ingress 2>/dev/null\n"
+		"\ttc qdisc add dev $MIF root cake $DLPRIOQUEUE $DLBW $OVERHEAD $FRAMING $DLOPTIONS 2>/dev/null\n"
+		"\tip link set $MIF up 2>/dev/null\n"
+		"\ttc filter add dev $DLIF parent ffff: prio 10 matchall action mirred egress redirect dev $MIF 2>/dev/null\n\n"
+
+		"\t;;\n"
+		"stop)\n"
+		"\ttc qdisc del dev $ULIF root 2>/dev/null\n"
+		"\ttc qdisc del dev $DLIF ingress 2>/dev/null\n"
+		"\ttc qdisc del dev $MIF root 2>/dev/null\n"
+		"\tip link set $MIF down 2>/dev/null\n"
+		"\tip link del dev $MIF 2>/dev/null\n"
+		"\t;;\n"
+		"*)\n"
+		"esac\n");
+
+	fclose(f);
+	chmod("/etc/cake-qos.conf", 0755);
+	chmod(qosfn, 0755);
+	run_custom_script("qos-start", 120, "init", NULL);
+	eval((char *)qosfn, "start");
+
+	return 0;
+}
+
+#if defined(BCM4912) || defined(RTCONFIG_HND_ROUTER_BE_4916)
+
+#define QOS_MIN_QPKTS       8
+#define QOS_MAX_QPKTS       16384
+#define QOS_FALLBACK_QPKTS  1364
+#define QOS_TARGET_MS       100
+#define QOS_WRED_TARGET_MS  10
+int start_bcm_tm(void)
+{
+	unsigned long obw;
+	FILE *f;
+	unsigned int target_latency, qsize, dropalg;
+	unsigned int wred_qsize;
+	int packet_size;
+	int wred_lo = 0, wred_hi = 0;
+	char nvname[sizeof("wan0_XXXXXXXX")];
+	const char *wan_ifname;
+	const char *wan_proto;
+
+#if defined(BCM4912)
+	dropalg = 2;
+#elif defined(BCM6765) || defined(BCM6764)
+	logmessage("qos", "%s: Model not supported", __FUNCTION__);
+	return -1; // Archer Unsupported
+#elif defined(RTCONFIG_HND_ROUTER_BE_4916)
+	dropalg = 4;
+#endif
+
+	char wan_ifname_phy[IFNAMSIZ];
+	int unit = wan_primary_ifunit();
+
+	snprintf(nvname, sizeof(nvname), "wan%d_dot1q", unit);
+
+	/* Resolve the physical WAN port behind any virtual WAN interface */
+	if (unit == WAN_UNIT_FIRST && !nvram_match("switch_wantag", "")
+	 && (nvram_get_int("switch_stb_x") > 0 || nvram_get_int("switch_wan0tagid") > 0)) {
+		/* ISP/IPTV profile: wan0_ifname and wan_ifnames point to a vlan or bridge device */
+		strlcpy(wan_ifname_phy, wan_if_eth(), sizeof(wan_ifname_phy));
+		wan_ifname = wan_ifname_phy;
+	}
+#if defined(RTCONFIG_MULTISERVICE_WAN)
+	else if (is_mswan_enabled()
+	 || (nvram_match("switch_wantag", "none") && nvram_get_int(nvname))) {
+		/* Multiservice WAN or 802.1Q tag: wanX_ifname is a virtual interface */
+		if (!get_mswan_base_ifname(unit, wan_ifname_phy, sizeof(wan_ifname_phy)))
+			strlcpy(wan_ifname_phy, WAN_IF_ETH, sizeof(wan_ifname_phy));
+		wan_ifname = wan_ifname_phy;
+	}
+#endif
+	else
+		wan_ifname = get_wanx_ifname(unit);
+
+	snprintf(nvname, sizeof(nvname), "wan%d_proto", wan_primary_ifunit());
+	wan_proto = nvram_safe_get(nvname);
+	if (strcmp(wan_proto, "dhcp") && strcmp(wan_proto, "static") && strcmp(wan_proto, "bridge")) {
+		logmessage("qos", "WAN protocol %s is not supported by HW AQM", wan_proto);
+		return -1;
+	}
+
+	obw = strtoul(nvram_safe_get("qos_obw"), NULL, 10);
+
+	if (obw == 0)
+		obw = 1024000;
+
+	snprintf(nvname, sizeof(nvname), "wan%d_mtu", wan_primary_ifunit());
+	packet_size = nvram_get_int(nvname) + 38;	// include L2 overhead
+	if (packet_size - 38 < 576)
+		packet_size = 1538;
+
+	/* setqsize hard cap: always sized off a fixed generous target. */
+	qsize = (obw * QOS_TARGET_MS / 8) / packet_size;
+	if (qsize < QOS_MIN_QPKTS)
+		qsize = QOS_MIN_QPKTS;
+	else if (qsize > QOS_MAX_QPKTS)
+		qsize = QOS_MAX_QPKTS;
+
+	if (dropalg == 2) {
+		target_latency = nvram_get_int("qos_tm_latency");
+		if (target_latency == 0 || target_latency > 1000)
+			target_latency = QOS_WRED_TARGET_MS;
+
+		wred_qsize = (obw * target_latency / 8) / packet_size;
+		if (wred_qsize < QOS_MIN_QPKTS)
+			wred_qsize = QOS_MIN_QPKTS;
+		else if (wred_qsize > QOS_MAX_QPKTS)
+			wred_qsize = QOS_MAX_QPKTS;
+
+		wred_lo = wred_qsize * 20 / 100;
+		wred_hi = wred_qsize * 80 / 100;
+	}
+
+	if((f = fopen(qosfn, "w")) == NULL) return -2;
+
+	/* Stop/start rules */
+	fprintf(f,
+		"#!/bin/sh\n"
+		"WANIF=%s\n"
+		"OBW=%lu\n"
+		"QSIZE=%d\n"
+		"case \"$1\" in\n"
+		"start)\n"
+		"\tif [ ! -f /tmp/qos_tm_orig_qsize ]; then\n"
+		"\t\torig=$(tmctl getqcfg --devtype 0 --if $WANIF --qid 0 2>/dev/null | "
+		"sed -n 's/.*qsize *: *\\([0-9]*\\).*/\\1/p')\n"
+		"\t\tcase \"$orig\" in ''|*[!0-9]*) orig=;; esac\n"
+		"\t\t[ -n \"$orig\" ] && echo \"$orig\" > /tmp/qos_tm_orig_qsize\n"
+		"\tfi\n"
+
+		"\tif [ ! -f /tmp/qos_tm_orig_stop_tmctl_qos ]; then\n"
+		"\t\tnvram get stop_tmctl_qos > /tmp/qos_tm_orig_stop_tmctl_qos\n"
+		"\tfi\n"
+		"\tnvram set stop_tmctl_qos=1\n"
+		"\ttmctl porttminit --devtype 0 --if $WANIF --flag 1 --numqueues 8\n"
+		"\ttmctl setportshaper --devtype 0 --if $WANIF --shapingrate $OBW --minrate 0\n"
+		"\ttmctl setqcfg --devtype 0 --if $WANIF --qid 0 --priority 0 --weight 1 --schedmode 1\n"
+		"\ttmctl setqsize --devtype 0 --if $WANIF --qid 0 --qsize $QSIZE\n"
+
+		"\ttmctl %s --devtype 0 --if $WANIF --qid 0 --dropalg %d "
+			"--loredminthr %d --loredmaxthr %d --hiredminthr %d --hiredmaxthr %d --priomask0 0xff --priomask1 0xff\n"
+		"\t;;\n\n"
+		"stop)\n"
+		"\tif [ -f /tmp/qos_tm_orig_qsize ]; then\n"
+		"\t\toriqsize=$(cat /tmp/qos_tm_orig_qsize)\n"
+		"\t\trm -f /tmp/qos_tm_orig_qsize\n"
+		"\telse\n"
+		"\t\toriqsize=%d\n"
+		"\tfi\n"
+		"\ttmctl setportshaper --devtype 0 --if $WANIF --shapingrate 0 --minrate 0\n"
+		"\ttmctl setqcfg --devtype 0 --if $WANIF --qid 0 --priority 0 --weight 1 --schedmode 1\n"
+		"\ttmctl setqsize --devtype 0 --if $WANIF --qid 0 --qsize \"$oriqsize\"\n"
+		"\ttmctl setqdropalg --devtype 0 --if $WANIF --qid 0 --dropalg 0 "
+			"--loredminthr 0 --loredmaxthr 0 --hiredminthr 0 --hiredmaxthr 0 --priomask0 0xff --priomask1 0xff\n"
+		"\tif [ -f /tmp/qos_tm_orig_stop_tmctl_qos ]; then\n"
+		"\t\torig_stop_tmctl_qos=$(cat /tmp/qos_tm_orig_stop_tmctl_qos)\n"
+		"\t\trm -f /tmp/qos_tm_orig_stop_tmctl_qos\n"
+		"\telse\n"
+		"\t\torig_stop_tmctl_qos=0\n"
+		"\tfi\n"
+		"\tnvram set stop_tmctl_qos=\"$orig_stop_tmctl_qos\"\n"
+		"\t;;\n\n"
+		"stats)\n"
+		"\tif [ ! -f /tmp/qos_tm_orig_qsize ]; then\n"
+		"\t\techo \"HW AQM is not running\"\n"
+		"\t\texit 1\n"
+		"\tfi\n"
+		"\techo \"===================================================================\"\n"
+		"\techo \"port: $WANIF\"\n"
+		"\techo \"-------------------------------------------------------------------\"\n"
+		"\ttmctl getporttmparms --devtype 0 --if $WANIF\n"
+		"\ttmctl getportshaper --devtype 0 --if $WANIF\n"
+		"\techo \"--- qid 0 ---\"\n"
+		"\ttmctl getqcfg --devtype 0 --if $WANIF --qid 0\n"
+		"\ttmctl getqdropalg --devtype 0 --if $WANIF --qid 0\n"
+		"\ttmctl getqstats --devtype 0 --if $WANIF --qid 0\n"
+		"\t;;\n"
+		"*)\n"
+		"esac\n",
+		wan_ifname,
+		obw,
+		qsize,
+		(dropalg == 4 ? "setqdropalg" : "setqdropalgx"), dropalg,
+		wred_lo, wred_hi, wred_lo, wred_hi,
+		QOS_FALLBACK_QPKTS);
+
+	fclose(f);
+	chmod(qosfn, 0755);
+	run_custom_script("qos-start", 120, "init", NULL);
+	eval((char *)qosfn, "start");
+
+	return 0;
+}
+#endif // models
+#endif

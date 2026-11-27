@@ -75,6 +75,7 @@ endif
 ifeq ($(RTCONFIG_ROG_UI), y)
 	cp -rfL $(TOP)/www/sysdep/FUNCTION/ROG_UI/* $(INSTALLDIR)/www/
 	rm -rf $(INSTALLDIR)/www/images/New_ui/networkmap/white_04.gif
+	cp -rf $(TOP)/www/sysdep/$(SWRT_NAME)/www/* $(INSTALLDIR)/www/ || true
 endif
 
 ifeq ($(RTCONFIG_TUF_UI), y)
@@ -903,7 +904,7 @@ ifneq ($(BUILD_NAME),$(filter $(BUILD_NAME), GT-AX11000 GT-AC2900 GT-AXY16000 GT
 endif
 
 ifneq ($(RTCONFIG_UUPLUGIN), y)
-	rm -rf $(INSTALLDIR)/www/images/uu_accelerator.png
+	rm -rf $(INSTALLDIR)/www/images/UU_Logo_RGB.svg
 	rm -rf $(INSTALLDIR)/www/images/New_ui/icon_UU.png
 endif
 

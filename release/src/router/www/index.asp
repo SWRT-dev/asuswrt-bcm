@@ -365,7 +365,7 @@ function initial(){
 			show_USBDevice(tmpDisk);
 		}
 		
-	 	require(['/require/modules/diskList.js'], function(diskList){
+		require(['/require/modules/diskList.js?hash=' + Math.random().toString()], function(diskList){
 	 		var usbDevicesList = diskList.list();
 			for(var i=0; i<usbDevicesList.length; i++){
 			  var new_option = new Option(usbDevicesList[i].deviceName, usbDevicesList[i].deviceIndex);
@@ -385,7 +385,7 @@ function initial(){
 					document.getElementById("deviceText_" + usbIndex).appendChild(divUsbMountCount);
 
 					$(".usb_count_circle").mouseover(function(){
-						return overlib(this.innerHTML + " usb devices are plugged in <% nvram_get("productid"); %> through this port.");
+						return overlib(`${this.innerHTML} usb devices are plugged in <% nvram_get("productid"); %> through this port.`);
 					});
 
 					$(".usb_count_circle").mouseout(function(){
@@ -1140,10 +1140,11 @@ function change_wan_unit(wan_unit_flag){
 
 function show_ddns_fail_hint() {
 	var str="";
+	var ddns_server_x = '<% nvram_get("ddns_server_x"); %>';
 	if(sw_mode != 3 && document.getElementById("connect_status").className == "connectstatusoff")
 		str = "<#Disconnected#>";
-	else if(ddns_server = 'WWW.ASUS.COM') {
-		var ddnsHint = getDDNSState(ddns_return_code, "<%nvram_get("ddns_hostname_x");%>", "<%nvram_get("ddns_old_name");%>");
+	else if(ddns_server_x == 'WWW.ASUS.COM') {
+		var ddnsHint = getDDNSState(ddns_return_code, `<%nvram_get("ddns_hostname_x");%>`, `<%nvram_get("ddns_old_name");%>`);
 		if(ddnsHint != "")
 			str = ddnsHint;
 	}
@@ -2169,7 +2170,7 @@ function showClientIcon() {
 	}
 	code +='</table>';
 	document.getElementById("usericon_block").innerHTML = code;
-};
+}
 
 function delClientIcon(rowdata) {
 	var delIdx = rowdata.parentNode.parentNode.rowIndex;

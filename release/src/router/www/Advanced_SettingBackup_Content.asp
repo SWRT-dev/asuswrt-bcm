@@ -34,11 +34,6 @@ function initial(){
 	else
 		document.getElementById("transfer_ddns_field").style.display = "none";
 
-	if ('<% nvram_get("jffs2_on"); %>' != '1') {
-		document.getElementById("jffsrestore").style.display = "none";
-		document.getElementById("jffsbackup").style.display = "none";
-	}
-
 	document.form.file.onchange = function() {
 		uploadSetting();
 	};
@@ -120,31 +115,6 @@ function uploadSetting(){
 		if(!isSupport("demoui"))
 			document.form.submit();
 	}	
-}
-
-function saveJFFS(){
-	location.href='backup_jffs_'+productid+'.tar';
-}
-
-function uploadJFFS(){
-	var file_obj = document.form.file2;
-
-	if(file_obj.value == ""){
-		alert("<#JS_fieldblank#>");
-		file_obj.focus();
-	}
-	else if(file_obj.value.length < 6 ||
-			file_obj.value.lastIndexOf(".tar")  < 0 ||
-			file_obj.value.lastIndexOf(".tar") != (file_obj.value.length)-4){
-		alert("Invalid file!  Make sure you select a valid JFFS backup.");
-		file_obj.focus();
-	}
-	else{
-		document.getElementById('jffsfile').style.display = "none";
-		document.getElementById('jffsstatus').style.display = "";
-		document.form.action = "jffsupload.cgi";
-		document.form.submit();
-	}
 }
 
 var dead = 0;
@@ -254,11 +224,6 @@ function selectSetting() {
 										<div style="margin:10px 0 10px 5px;" class="splitLine"></div>
 										<div class="formfontdesc"><#Setting_save_upload_desc#></div>
 										<table width="100%" border="1" align="center" cellpadding="6" cellspacing="0" bordercolor="#6b8fa3"  class="FormTable">
-										<thead>
-										<tr>
-											<td colspan=2>Router settings</td>
-										</tr>
-										</thead>
 	          								<tr>
 	            								<th width="25%" align="right">
 											<a id="factorydefault_hint" class="hintstyle"  href="javascript:void(0);" onclick="openHint(19,4)"><#Setting_factorydefault_itemname#></a>
@@ -318,42 +283,7 @@ function selectSetting() {
 																	<input type="button" class="btn_subusage button_gen" onclick="selectSetting();" value="<#CTL_upload#>"/>
 																</td>
 																<td style="display:none;">
-																	<input type="file" name="file" class="input"  accept=".CFG" style="color:#FFCC00;"/>
-																</td>
-															</tr>
-														</table>
-													</div>
-												</td>
-											</tr>
-											</table>
-											<table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3"  class="FormTable" style="margin-top:8px;">
-											<thead>
-											<tr>
-												<td colspan="2">JFFS Partition</td>
-											</tr>
-											</thead>
-											<tr id="jffsbackup">
-												<th align="right"><a class="hintstyle" href="javascript:void(0);" onClick="openHint(50,13);">
-													Backup JFFS partition
-												</th>
-												<td>
-													<input class="button_gen" onclick="saveJFFS();" type="button" value="<#CTL_onlysave#>" name="action10" />
-												</td>
-											</tr>
-											<tr id="jffsrestore">
-												<th align="right">
-													Restore JFFS partition
-												</th>
-												<td>
-													<div style="margin-left:-10px;">
-														<table>
-															<tr>
-																<td style="border:0px">
-																	<input type="button" class="button_gen" onclick="uploadJFFS();" value="<#CTL_upload#>"/>
-																</td>
-																<td style="border:0px">
-																	<input id="jffsfile" type="file" name="file2" class="input"  accept=".tar" style="color:#FFCC00;"/>
-																	<span id="jffsstatus" style="display:none;"><img id="LoadingIcon" style="margin-left:5px;margin-right:5px;" src="/images/InternetScan.gif">Uploading, please wait...</span>
+																	<input type="file" name="file" class="input" style="color:#FFCC00;"/>
 																</td>
 															</tr>
 														</table>

@@ -3234,9 +3234,9 @@ void gen_bcmbsd_def_policy(int sel)
 {
 	int i, tbi, unit_id, ruleid;
 	char namebuf[40];
+	int smart_connect_x = nvram_get_int("smart_connect_x");
 	int o_sel = sel;
-	char target_bss[16];
-
+	
 	if(!sel)
 		sel = nvram_get_int("smart_connect_selif");
 
@@ -3260,80 +3260,41 @@ void gen_bcmbsd_def_policy(int sel)
 			continue;
 		}
 
-		_dprintf("%s: wl%d set rule_idx [%d]\n", __func__, unit_id, ruleid);
-#if defined(RTCONFIG_MULTILAN_MWL)
-		if(strlen(smart_connect_get_active_prefix_by_bandid(&target_bss, sizeof(target_bss), unit_id)))
-			_dprintf("%s: <mwl> main network interface: %s\n", __func__, target_bss);
-#endif
+		_dprintf("%s, wl%d set rule_idx=%d\n", __func__, unit_id, ruleid);
 
-		if(strlen(bcmbsd_def_policy[tbi].steering[ruleid])) {
-			sprintf(namebuf, "wl%d_bsd_steering_policy_def", unit_id);
-			nvram_set(namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
-			sprintf(namebuf, "wl%d_bsd_steering_policy", unit_id);
-			nvram_set(namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
-			_dprintf("%s: set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
-		}
-		else {
-			sprintf(namebuf, "wl%d_bsd_steering_policy_def", unit_id);
-			nvram_unset(namebuf);
-			sprintf(namebuf, "wl%d_bsd_steering_policy", unit_id);
-			nvram_unset(namebuf);
+		sprintf(namebuf, "wl%d_bsd_steering_policy_def", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
+		sprintf(namebuf, "wl%d_bsd_steering_policy", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
+		if(smart_connect_x == 2) {
 			sprintf(namebuf, "wl%d_bsd_steering_policy_x", unit_id);
-			nvram_unset(namebuf);
-			_dprintf("%s: unset wl%d_bsd_steering_policy\n", __func__, unit_id);
+			nvram_set(namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
 		}
+		_dprintf("%s, set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].steering[ruleid]);
 
-		if(strlen(bcmbsd_def_policy[tbi].sta_select[ruleid])) {
-#if defined(RTCONFIG_MULTILAN_MWL)
-			if(strlen(target_bss)) {
-				sprintf(namebuf, "%s_bsd_sta_select_policy_def", target_bss);
-				nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-				sprintf(namebuf, "%s_bsd_sta_select_policy", target_bss);
-				nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-			}
-#else
-			sprintf(namebuf, "wl%d_bsd_sta_select_policy_def", unit_id);
+		sprintf(namebuf, "wl%d_bsd_sta_select_policy_def", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
+		sprintf(namebuf, "wl%d_bsd_sta_select_policy", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
+		if(smart_connect_x == 2) {
+			sprintf(namebuf, "wl%d_bsd_sta_select_policy_x", unit_id);
 			nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-			sprintf(namebuf, "wl%d_bsd_sta_select_policy", unit_id);
-			nvram_set(namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-#endif
-			_dprintf("%s: set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
 		}
-#if 0
-		else {
-#if defined(RTCONFIG_MULTILAN_MWL)
-			if(strlen(target_bss)) {
-				sprintf(namebuf, "%s_bsd_sta_select_policy_def", target_bss);
-				nvram_unset(namebuf);
-				sprintf(namebuf, "%s_bsd_sta_select_policy", target_bss);
-				nvram_unset(namebuf);
-				_dprintf("%s: unset %s_bsd_sta_select_policy\n", __func__, target_bss);
-			}
-#else
-			sprintf(namebuf, "wl%d_bsd_sta_select_policy_def", unit_id);
-			nvram_unset(namebuf);
-			sprintf(namebuf, "wl%d_bsd_sta_select_policy", unit_id);
-			nvram_unset(namebuf);
-			_dprintf("%s: unset wl%d_bsd_sta_select_policy\n", __func__, unit_id);
-#endif
-		}
-#endif
-		if(strlen(bcmbsd_def_policy[tbi].if_qualify[ruleid])) {
-			sprintf(namebuf, "wl%d_bsd_if_qualify_policy_def", unit_id);
+		_dprintf("%s, set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].sta_select[ruleid]);
+
+		sprintf(namebuf, "wl%d_bsd_if_qualify_policy_def", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
+		sprintf(namebuf, "wl%d_bsd_if_qualify_policy", unit_id);
+		nvram_set(namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
+		if(smart_connect_x == 2) {
+			sprintf(namebuf, "wl%d_bsd_if_qualify_policy_x", unit_id);
 			nvram_set(namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
-			sprintf(namebuf, "wl%d_bsd_if_qualify_policy", unit_id);
-			nvram_set(namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
-			_dprintf("%s: set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
 		}
-		else {
-			sprintf(namebuf, "wl%d_bsd_if_qualify_policy_def", unit_id);
-			nvram_unset(namebuf);
-			sprintf(namebuf, "wl%d_bsd_if_qualify_policy", unit_id);
-			nvram_unset(namebuf);
-			_dprintf("%s: unset wl%d_bsd_if_qualify_policy\n", __func__, unit_id);
-		}
+		_dprintf("%s, set defnv [%s]=[%s]\n", __func__, namebuf, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
 	}	
 }
+
+
 #endif
 
 int envram_to_wlnvram_by_unit(int wl_unit, char *wl_name, int envram_unit, char *envram_name)
@@ -3352,122 +3313,4 @@ int envram_to_wlnvram_by_unit(int wl_unit, char *wl_name, int envram_unit, char 
 #endif
 	return ret;
 }
-
-#if defined(RTCONFIG_BCMBSD_V2)
-char* smart_connect_get_active_prefix_by_bandid(char *target, size_t bsize, int bandid)
-{
-	if (!target || bsize <= 0)
-		return NULL;
-	memset(target, 0, bsize);
-
-#if defined(RTCONFIG_MULTILAN_MWL)
-	char ifnames[64], candi[16];
-	char word[16], *next;
-	int bitmap;
-
-	get_fh_sc_ifnames(&bitmap, &ifnames, sizeof(ifnames));
-	snprintf(candi, sizeof(candi), "wl%d", bandid);
-
-	foreach(word, ifnames, next) {
-		if(strstr(word, candi) != NULL) {
-			snprintf(target, bsize, "%s", word);
-			return target;
-		}
-	}
-#else
-	snprintf(target, bsize, "wl%d", bandid);
-#endif
-	return target;
-}
-
-#ifdef RTCONFIG_MULTILAN_MWL
-void smart_connect_align_policy_mwl(void)
-{
-	char policy[3][32] = {"bsd_sta_select_policy",
-			      "bsd_sta_select_policy_def",
-			      "bsd_if_select_policy"};
-
-	int unit = 0, pindex = 0;
-        char word[64], *next;
-        char wl_ifnames[32] = { 0 };
-	char nv_policy[64] = { 0 };
-	char nv_policy_mwl[64] = { 0 };
-	char target[16];
-
-	restore_nonexist_bcmbsd_def_policy();
-
-        strlcpy(wl_ifnames, nvram_safe_get("wl_ifnames"), sizeof(wl_ifnames));
-	foreach (word, wl_ifnames, next) {
-		for (pindex = 0 ; pindex < 3; pindex++) {
-			smart_connect_get_active_prefix_by_bandid(target, sizeof(target), unit);
-			snprintf(nv_policy, sizeof(nv_policy), "wl%d_%s", unit, policy[pindex]);
-			if(strlen(nvram_safe_get(nv_policy)) > 0 && strlen(target) > 0) {
-				snprintf(nv_policy_mwl, sizeof(nv_policy_mwl), "%s_%s", target, policy[pindex]);
-				if(strlen(nvram_safe_get(nv_policy_mwl)) == 0) {
-					nvram_set(nv_policy_mwl, nvram_safe_get(nv_policy));
-					_dprintf("%s: bsd rule transfer [%s] => [%s]\n", __func__, nv_policy, nv_policy_mwl);
-				}
-				nvram_unset(nv_policy);
-				nvram_commit();
-			}
-		}
-                unit++;
-        }
-
-        return;
-}
-
-void restore_nonexist_bcmbsd_def_policy()
-{
-	int i, tbi, unit_id, ruleid, sel;
-	char rule_steer[40], rule_if_qualify[40], rule[40];
-	char target[16];
-
-	sel = nvram_get_int("smart_connect_selif");
-	tbi = bcmbsd_tblidx(sel);
-        if(tbi < 0)
-                return;
-
-	for(i=0; i<RULE_MAX; ++i) {
-		ruleid = i;
-		unit_id = get_unitid(ruleid);
-
-		if(unit_id < 0) {
-			_dprintf("%s: skip ruleid %d due not a valid wl unit\n", __func__, ruleid);
-			continue;
-		}
-
-		sprintf(rule_steer, "wl%d_bsd_steering_policy_def", unit_id);
-		sprintf(rule_if_qualify, "wl%d_bsd_if_qualify_policy_def", unit_id);
-		if (!strlen(nvram_safe_get(rule_steer)) && !strlen(nvram_safe_get(rule_if_qualify))) {
-
-			sprintf(rule, "wl%d_bsd_steering_policy_def", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].steering[ruleid]);
-
-			sprintf(rule, "wl%d_bsd_steering_policy", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].steering[ruleid]);
-
-			sprintf(rule, "wl%d_bsd_sta_select_policy_def", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-
-			sprintf(rule, "wl%d_bsd_sta_select_policy", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].sta_select[ruleid]);
-
-			sprintf(rule, "wl%d_bsd_if_qualify_policy_def", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
-
-			sprintf(rule, "wl%d_bsd_if_qualify_policy", unit_id);
-			nvram_set(rule, bcmbsd_def_policy[tbi].if_qualify[ruleid]);
-
-			smart_connect_get_active_prefix_by_bandid(target, sizeof(target), unit_id);
-			sprintf(rule, "%s_bsd_sta_select_policy", target);
-			nvram_unset(rule);
-			sprintf(rule, "%s_bsd_if_qualify_policy", target);
-			nvram_unset(rule);
-		}
-	}
-}
-#endif
-#endif
-
 

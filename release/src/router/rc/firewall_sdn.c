@@ -329,6 +329,9 @@ int update_SDN_iptables(const MTLAN_T *pmtl, const char *logdrop, const char *lo
 	if (!pmtl || !logdrop || !logaccept)
 		return -1;
 
+	if(!is_router_mode())
+		return 0;
+
 #if !defined(RTCONFIG_MULTIWAN_IF) && defined(RTCONFIG_DUALWAN) && defined(RTCONFIG_MULTICAST_IPTV)
 	if (nvram_get_int("switch_stb_x") > 6)
 		wan_max_unit = WAN_UNIT_MULTICAST_IPTV_MAX;
@@ -361,6 +364,9 @@ int update_SDN_iptables(const MTLAN_T *pmtl, const char *logdrop, const char *lo
 				{
 					fprintf(fp, "-A %s -i %s -p udp -m multiport --dports 53,67,68 -j %s\n", SDN_FILTER_INPUT_CHAIN, pmtl->nw_t.ifname, logaccept);
 				}
+
+				// DNS TCP port
+				fprintf(fp, "-A %s -i %s -p tcp --dport 53 -j %s\n", SDN_FILTER_INPUT_CHAIN, pmtl->nw_t.ifname, logaccept);
 
 				// access host service
 				if (!pmtl->sdn_t.ahs_sw)

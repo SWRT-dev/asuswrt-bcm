@@ -124,8 +124,7 @@ char *_filter_custom_config(char *buf, size_t len)
 {
 	int i;
 	char *ptr = NULL, *pt = NULL, *pt2 = NULL;
-	char *ovpn_script_option_list[] = {"ipchange", "route-up", "route-pre-down", "up", "down", "client-connect", "client-disconnect", "learn-address", 
-		"auth-user-pass-verify", "tls-verify", ""};
+	char *ovpn_script_option_list[] = {"ipchange", "route-up", "route-pre-down", "up", "down", "client-connect", "client-disconnect", "learn-address", "auth-user-pass-verify", "tls-verify", ""};
 	if(buf){
 		ptr = calloc(1, len);
 		if(ptr){

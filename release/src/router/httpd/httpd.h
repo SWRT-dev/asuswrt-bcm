@@ -259,7 +259,7 @@ typedef struct asus_token_table asus_token_t;
 struct asus_token_table{
 	char useragent[1024];
 	char token[33];
-	char ipaddr[16];
+	char ipaddr[64];
 	char login_timestampstr[32];
 	char host[64];
 	time_t last_login_timestamp;
@@ -451,6 +451,7 @@ typedef struct uaddr {
 extern uaddr *uaddr_ston(const usockaddr *u, uaddr *uip);
 extern uaddr *uaddr_pton(const char *src, uaddr *uip);
 extern char *uaddr_ntop(const uaddr *uip, char *dst, size_t cnt);
+extern char *safe_uaddr_ntop(const uaddr *uip, char *dst, size_t cnt);
 extern unsigned int uaddr_addr(uaddr *uip);
 extern int uaddr_is_unspecified(uaddr *uip);
 extern int uaddr_is_localhost(uaddr *uip);
@@ -517,7 +518,9 @@ extern unsigned int login_ip; // the logined ip
 extern unsigned int app_login_ip; // the app logined ip
 extern char cookies_buf[4096];
 extern unsigned int login_ip_tmp; /* IPv6 compat */
+extern uaddr login_uip;
 extern uaddr login_uip_tmp;
+extern uaddr app_login_uip; // the app log ip
 extern time_t login_timestamp_cache;
 extern int hook_get_json;
 extern char wl_band_list[8][8];
@@ -656,6 +659,7 @@ extern void do_ai_chpass_cgi(char *url, FILE *stream);
 extern void do_get_ai_docker_images_info_cgi(char *url, FILE *stream);
 extern void do_get_ai_docker_container_info_cgi(char *url, FILE *stream);
 extern void do_ai_board_slm_cgi(char *url, FILE *stream);
+extern void do_set_AI_board_EULA_cgi(char *url, FILE *stream);
 #endif
 #endif /* _httpd_h_ */
 

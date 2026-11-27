@@ -61,7 +61,7 @@ static int vpnc_profile_num = 0;
 
 extern int start_firewall(int wanunit, int lanunit);
 
-static int vpnc_get_dev_policy_list(VPNC_DEV_POLICY *list, const int list_size, const int tmp_flag);
+extern int vpnc_get_dev_policy_list(VPNC_DEV_POLICY *list, const int list_size, const int tmp_flag);
 int vpnc_set_policy_by_ifname(const char *vpnc_ifname, const int action);
 int stop_vpnc_by_unit(const int unit);
 static int _set_routing_table(const int cmd, const int vpnc_id);
@@ -75,7 +75,7 @@ int clean_vpnc_setting_value(const int vpnc_idx);
 static int _get_vpnc_state(const int vpnc_idx);
 int vpnc_update_resolvconf(const int unit);
 static int _set_network_routing_rule(const VPNC_ROUTE_CMD cmd, const int vpnc_idx);
-static int _gen_vpnc_resolv_conf(const int vpnc_idx);
+extern int _gen_vpnc_resolv_conf(const int vpnc_idx);
 
 int vpnc_pppstatus(const int unit)
 {
@@ -1110,7 +1110,7 @@ static void vpnc_dump_dev_policy_list(VPNC_DEV_POLICY *list, const int list_size
  * RETURN:  number of the list.
  * NOTE:
  *******************************************************************/
-static int
+int
 vpnc_get_dev_policy_list(VPNC_DEV_POLICY *list, const int list_size, const int tmp_flag)
 {
 	int cnt;
@@ -1507,7 +1507,7 @@ static void _del_mtwan_routing_rule(const VPNC_PROFILE *prof)
 #endif
 
 #ifdef RTCONFIG_MULTILAN_CFG
-static void _vpnc_ipset_create(int vpnc_idx)
+void _vpnc_ipset_create(int vpnc_idx)
 {
 	char ipset_name[32] = {0};
 	int policy_cnt;
@@ -1527,7 +1527,7 @@ static void _vpnc_ipset_create(int vpnc_idx)
 	}
 }
 
-static void _vpnc_ipset_destroy(int vpnc_idx)
+void _vpnc_ipset_destroy(int vpnc_idx)
 {
 	char ipset_name[32] = {0};
 
@@ -2536,7 +2536,7 @@ int write_vpn_fusion_mangle()
 	return 0;
 }
 
-static int _gen_vpnc_resolv_conf(const int vpnc_idx)
+int _gen_vpnc_resolv_conf(const int vpnc_idx)
 {
 	FILE *fp;
 	char resolv_file[128], vpnc_prefix[] = "vpncXXXXXX_", *vpnc_dns, *next, tmp[128];
