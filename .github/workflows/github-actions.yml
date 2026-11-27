@@ -11,7 +11,7 @@ jobs:
           cfg:
             - { model: "rt-ax56u",            sdk: "src-rt-5.02axhnd.675x",    skip: false }
       container:
-        image: paldier/swrt-docker:latest
+        image: paldier/swrt-docker-bcm:latest
         env:
           MODELCFG: ${{ matrix.cfg.model }}
           SDK: ${{ matrix.cfg.sdk }}
