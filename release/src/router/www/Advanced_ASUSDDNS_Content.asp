@@ -674,10 +674,7 @@ function ddns_load_body(){
         if(ddns_server_x.indexOf("WWW.ASUS.COM") != -1 || ddns_server_x == ""){
             document.form.ddns_hostname_x.parentNode.style.display = "none";
             document.form.DDNSName.parentNode.style.display = "";
-			if(ddns_server_x.indexOf(".CN") != -1)
-				$("#domain_text").text(".asuscomm.cn");
-			else
-				$("#domain_text").text(".asuscomm.com");
+			$("#domain_text").text(".asuscomm.com");
             var ddns_hostname_title = ddns_hostname_x_t.substring(0, ddns_hostname_x_t.indexOf($("#domain_text").text()));
             if(ddns_hostname_x_t != '' && ddns_hostname_title)
                 document.getElementById("DDNSName").value = ddns_hostname_title;
@@ -694,7 +691,6 @@ function ddns_load_body(){
             else
                 document.getElementById("ddns_hostname_x").value = "<#asusddns_inputhint#>";
         }
-	inputCtrl(document.form.ddns_refresh_x, 1);
 		show_ipv6update_setting();
         change_ddns_setting(document.form.ddns_server_x.value);
 
@@ -713,7 +709,6 @@ function ddns_load_body(){
         inputCtrl(document.form.ddns_passwd_x, 0);
         document.form.ddns_wildcard_x[0].disabled= 1;
         document.form.ddns_wildcard_x[1].disabled= 1;
-	inputCtrl(document.form.ddns_refresh_x, 0);
         showhide("wildcard_field",0);
     }
     if (HTTPS_support) {
@@ -1022,10 +1017,7 @@ function change_ddns_setting(v){
 			document.form.ddns_hostname_x.parentNode.style.display = "none";
 			document.form.ddns_hostname_x.parentNode.parentNode.parentNode.style.display = "";
 			document.form.DDNSName.parentNode.style.display = "";
-			if(v.indexOf(".CN") != -1)
-				$("#domain_text").text(".asuscomm.cn");
-			else
-				$("#domain_text").text(".asuscomm.com");
+			$("#domain_text").text(".asuscomm.com");
 			var ddns_hostname_title = ddns_hostname_x_t.substring(0, ddns_hostname_x_t.indexOf($("#domain_text").text()));
 			if(ddns_hostname_x_t != '' && ddns_hostname_title)
 					document.getElementById("DDNSName").value = ddns_hostname_title;
