@@ -1299,17 +1299,17 @@ ej_nvram_get_x(int eid, webs_t wp, int argc, char_t **argv)
 	char name_tmp[50] = {0};
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
-		if(hook_get_json == 1)
-			websError(wp, 400, "\"Insufficient args\"");
-		else
-			websError(wp, 400, "Insufficient args\n");
+		websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
 
+#ifdef RTCONFIG_NVRAM_ENCRYPT
+	if(httpd_invalid_nvram_get_name(name))
+		return websWrite(wp, "%s", "");
+#endif
+
 	wl_nband_to_wlx(name, name_tmp, sizeof(name_tmp));
 
-	if(hook_get_json == 1)
-		ret += websWrite(wp, "\"");
 	for (c = nvram_safe_get_x(sid, name_tmp); *c; c++) {
 		if (isprint(*c) &&
 		    *c != '"' && *c != '&' && *c != '<' && *c != '>')
@@ -1331,17 +1331,17 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char_t **argv)
 	char name_tmp[50] = {0};
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
-		websError(wp, 400, "Insufficient args\n");
+		if(hook_get_json == 1)
+			websError(wp, 400, "\"Insufficient args\"");
+		else
+			websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
 
-#ifdef RTCONFIG_NVRAM_ENCRYPT
-	if(httpd_invalid_nvram_get_name(name))
-		return websWrite(wp, "%s", "");
-#endif
-
 	wl_nband_to_wlx(name, name_tmp, sizeof(name_tmp));
 
+	if(hook_get_json == 1)
+		ret += websWrite(wp, "\"");
 	for (c = nvram_safe_get_x(sid, name_tmp); *c; c++) {
 		if (isprint(*c) &&
 		    *c != '"' && *c != '&' && *c != '<' && *c != '>')
@@ -4982,7 +4982,7 @@ static int ej_set_variables(int eid, webs_t wp, int argc, char_t **argv) {
 	int retStatus = 0;
 	char retList[65536]={0};
 	char *buf, *g, *p;
-	char nvramTmp[4096]={0}, strTmp[4096]={0};
+	char nvramTmp[65536]={0}, strTmp[4096]={0};
 	int iCurrentListNum = 0;
 
 	apiName = websGetVar(wp, "apiname", "");

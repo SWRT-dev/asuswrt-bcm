@@ -2867,6 +2867,10 @@ config RTCONFIG_RTL_UMGMT
 	bool "un-management-mode rtl switch's ops "
 	default n
 
+config RTCONFIG_DIS_HASH_KEY_GEN_CHECK
+	bool "disable hash key generation and check"
+	default n
+
 config RTCONFIG_SECURE_BY_DEFAULT
 	bool "secure setting in default"
 	default y

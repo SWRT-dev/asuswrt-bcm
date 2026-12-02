@@ -29,6 +29,7 @@
 |gt10|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=gt6et12)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax56u|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=24353)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax55|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=386)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
+|rt-ax82u_xd6|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 
 
 =======
@@ -117,6 +118,8 @@ sudo apt-get -y install build-essential asciidoc binutils bison bzip2 gawk gette
 	`make tuf-ax3000`
 
 	`make tuf-ax5400`
+
+	`rt-ax82u_xd6`
 
 	`cd asuswrt-bcm/release/src-rt-5.02L.07p2axhnd` 
 

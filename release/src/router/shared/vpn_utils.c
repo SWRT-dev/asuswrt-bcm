@@ -4,7 +4,9 @@
 #include <syslog.h>
 #include <shared.h>
 #include <vpn_utils.h>
+#ifdef RTCONFIG_OPENVPN
 #include <openvpn_config.h>
+#endif
 
 #if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_TPVPN) || defined(RTCONFIG_IG_SITE2SITE) || defined(RTCONFIG_WIREGUARD)
 /*******************************************************************
@@ -35,6 +37,7 @@ vpnc_set_basic_conf(const char *server, const char *username, const char *passwd
 	return 0;
 }
 
+#ifdef RTCONFIG_OPENVPN
 static void _update_ovpn_client_enable(int unit, int enable)
 {
 	char buf[32] = {0};
@@ -45,7 +48,7 @@ static void _update_ovpn_client_enable(int unit, int enable)
 
 	nvram_safe_get_r("vpn_clientx_eas", buf, sizeof(buf));
 	for( cp = strtok(buf, ","); cp != NULL; cp = strtok(NULL, ",")) {
-		i = atoi(cp);
+		i = (int)strtol(cp, NULL, 0);
 		if(i > OVPN_CLIENT_MAX || i <=0)
 			continue;
 		ovpnc_enable[i-1] = 1;
@@ -63,6 +66,7 @@ static void _update_ovpn_client_enable(int unit, int enable)
 		nvram_set("vpn_clientx_eas", buf);
 	}
 }
+#endif
 
 /*******************************************************************
  * NAME: vpnc_load_profile
@@ -92,6 +96,10 @@ int vpnc_load_profile(VPNC_PROFILE *list, const int list_size, const int prof_ve
 	memset(list, 0, sizeof(VPNC_PROFILE) * list_size);
 	while (nv && (b = strsep(&nvp, "<")) != NULL && cnt <= list_size)
 	{
+		desc = proto = server = username = passwd = active = vpnc_idx = NULL;
+		region = conntype = NULL;
+		wan_idx = caller = tunnel = NULL;
+
 		if (VPNC_PROFILE_VER1 == prof_ver)
 		{
 			// proto, server, active and vpnc_idx are mandatory
@@ -101,8 +109,8 @@ int vpnc_load_profile(VPNC_PROFILE *list, const int list_size, const int prof_ve
 			if (!active || !vpnc_idx)
 				continue;
 
-			list[cnt].active = atoi(active);
-			list[cnt].vpnc_idx = atoi(vpnc_idx);
+			list[cnt].active = (int)strtol(active, NULL, 0);
+			list[cnt].vpnc_idx = (int)strtol(vpnc_idx, NULL, 0);
 		}
 		else
 		{
@@ -123,35 +131,38 @@ int vpnc_load_profile(VPNC_PROFILE *list, const int list_size, const int prof_ve
 			{
 				list[cnt].protocol = VPNC_PROTO_L2TP;
 			}
+#ifdef RTCONFIG_OPENVPN
 			else if (!strcmp(proto, PROTO_OVPN) || !strcmp(proto, PROTO_CYBERGHOST))
 			{
 				list[cnt].protocol = VPNC_PROTO_OVPN;
-				list[cnt].config.ovpn.ovpn_idx = atoi(server);
+				list[cnt].config.ovpn.ovpn_idx = (int)strtol(server, NULL, 0);
 				_update_ovpn_client_enable(list[cnt].config.ovpn.ovpn_idx, list[cnt].active);
 			}
+#endif
 #ifdef RTCONFIG_WIREGUARD
 			else if (!strcmp(proto, PROTO_WG) || !strcmp(proto, PROTO_SURFSHARK))
 			{
 				char prefix[16] = {0};
 				list[cnt].protocol = VPNC_PROTO_WG;
-				list[cnt].config.wg.wg_idx = atoi(server);
+				list[cnt].config.wg.wg_idx = (int)strtol(server, NULL, 0);
 				snprintf(prefix, sizeof(prefix), "%s%d_", WG_CLIENT_NVRAM_PREFIX, list[cnt].config.wg.wg_idx);
 				nvram_pf_set_int(prefix, "enable", list[cnt].active);
 			}
 #endif
 #ifdef RTCONFIG_TPVPN
+#ifdef RTCONFIG_HMA
 			else if (!strcmp(proto, PROTO_HMA))
 			{
-				if (is_tpvpn_configured(TPVPN_HMA, region, conntype, atoi(server)))
+				if (is_tpvpn_configured(TPVPN_HMA, region, conntype, (int)strtol(server, NULL, 0)))
 				{
 					list[cnt].protocol = VPNC_PROTO_OVPN;
-					list[cnt].config.ovpn.ovpn_idx = atoi(server);
+					list[cnt].config.ovpn.ovpn_idx = (int)strtol(server, NULL, 0);
 					_update_ovpn_client_enable(list[cnt].config.ovpn.ovpn_idx, list[cnt].active);
 				}
 				else
 				{
 					list[cnt].protocol = VPNC_PROTO_HMA;
-					list[cnt].config.tpvpn.tpvpn_idx = atoi(server);
+					list[cnt].config.tpvpn.tpvpn_idx = (int)strtol(server, NULL, 0);
 					if (region && conntype)
 					{
 						strlcpy(list[cnt].config.tpvpn.region, region, sizeof(list[cnt].config.tpvpn.region));
@@ -161,20 +172,22 @@ int vpnc_load_profile(VPNC_PROFILE *list, const int list_size, const int prof_ve
 						logmessage_normal("VPN", "no data for HMA\n");
 				}
 			}
+#endif
+#ifdef RTCONFIG_NORDVPN
 			else if (!strcmp(proto, PROTO_NORDVPN))
 			{
-				if (is_tpvpn_configured(TPVPN_NORDVPN, region, conntype, atoi(server)))
+				if (is_tpvpn_configured(TPVPN_NORDVPN, region, conntype, (int)strtol(server, NULL, 0)))
 				{
 					char prefix[16] = {0};
 					list[cnt].protocol = VPNC_PROTO_WG;
-					list[cnt].config.wg.wg_idx = atoi(server);
+					list[cnt].config.wg.wg_idx = (int)strtol(server, NULL, 0);
 					snprintf(prefix, sizeof(prefix), "%s%d_", WG_CLIENT_NVRAM_PREFIX, list[cnt].config.wg.wg_idx);
 					nvram_pf_set_int(prefix, "enable", list[cnt].active);
 				}
 				else
 				{
 					list[cnt].protocol = VPNC_PROTO_NORDVPN;
-					list[cnt].config.tpvpn.tpvpn_idx = atoi(server);
+					list[cnt].config.tpvpn.tpvpn_idx = (int)strtol(server, NULL, 0);
 					if (region)
 						strlcpy(list[cnt].config.tpvpn.region, region, sizeof(list[cnt].config.tpvpn.region));
 					else
@@ -182,10 +195,11 @@ int vpnc_load_profile(VPNC_PROFILE *list, const int list_size, const int prof_ve
 				}
 			}
 #endif
+#endif
 			else if (!strcmp(proto, PROTO_IPSec))
 			{
 				list[cnt].protocol = VPNC_PROTO_IPSEC;
-				list[cnt].config.ipsec.prof_idx = atoi(server);
+				list[cnt].config.ipsec.prof_idx = (int)strtol(server, NULL, 0);
 			}
 			++cnt;
 		}
@@ -278,7 +292,7 @@ int is_tpvpn_configured(int provider, const char* region, const char* conntype, 
 }
 #endif
 
-#if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_WIREGUARD)
+#if defined(RTCONFIG_VPN_FUSION) || defined(RTCONFIG_WIREGUARD) || defined(RTCONFIG_NORDVPN)
 static char* _get_wgconf_val(char* buf)
 {
 	char *p = buf;
@@ -308,6 +322,9 @@ int read_wgc_config_file(const char* file_path, int wgc_unit)
 	char wgc_prefix[8] = {0};
 	FILE *fp;
 	char buf[256] = {0};
+	char allowedips[4096] = {0};
+	char dns[128] = {0};
+	char addresses[64] = {0};
 
 	if (!file_path || file_path[0] == '\0')
 		return -1;
@@ -322,20 +339,32 @@ int read_wgc_config_file(const char* file_path, int wgc_unit)
 		while (fgets(buf, sizeof(buf), fp))
 		{
 			strtok(buf, "\r\n");
-			if (buf[0] == '[' || buf[0] == '#' || buf[0] == '\n')
+			if (buf[0] == '[' || buf[0] == '#' || buf[0] == '\n' || buf[0] == '\r')
 				continue;
 			else if (!strncmp(buf, "PrivateKey", 10))
 				nvram_pf_set(wgc_prefix, "priv", _get_wgconf_val(buf));
 			else if (!strncmp(buf, "Address", 7))
-				nvram_pf_set(wgc_prefix, "addr", _get_wgconf_val(buf));
+			{
+				if (*addresses)
+					 strlcat(addresses, ",", sizeof(addresses));
+				strlcat(addresses, _get_wgconf_val(buf), sizeof(addresses));
+			}
 			else if (!strncmp(buf, "DNS", 3))
-				nvram_pf_set(wgc_prefix, "dns", _get_wgconf_val(buf));
+			{
+				if (*dns)
+					strlcat(dns, ",", sizeof(dns));
+				strlcat(dns, _get_wgconf_val(buf), sizeof(dns));
+			}
 			else if (!strncmp(buf, "PublicKey", 9))
 				nvram_pf_set(wgc_prefix, "ppub", _get_wgconf_val(buf));
 			else if (!strncmp(buf, "PresharedKey", 12))
 				nvram_pf_set(wgc_prefix, "psk", _get_wgconf_val(buf));
 			else if (!strncmp(buf, "AllowedIPs", 10))
-				nvram_pf_set(wgc_prefix, "aips", _get_wgconf_val(buf));
+			{
+				if (*allowedips)
+					strlcat(allowedips, ",", sizeof(allowedips));
+				strlcat(allowedips, _get_wgconf_val(buf), sizeof(allowedips));
+			}
 			else if (!strncmp(buf, "Endpoint", 8))
 			{
 				char *ep, *p;
@@ -365,6 +394,13 @@ int read_wgc_config_file(const char* file_path, int wgc_unit)
 			}
 		}
 		fclose(fp);
+
+		if (*allowedips)
+			nvram_pf_set(wgc_prefix, "aips", allowedips);
+		if (*dns)
+			nvram_pf_set(wgc_prefix, "dns", dns);
+		if (*addresses)
+			nvram_pf_set(wgc_prefix, "addr", addresses);
 	}
 	else
 		return -1;
