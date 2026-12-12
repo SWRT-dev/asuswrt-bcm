@@ -14,15 +14,15 @@
 <link rel="stylesheet" type="text/css" href="usp_style.css">
 <link href="other.css"  rel="stylesheet" type="text/css">
 <link rel="stylesheet" type="text/css" href="/device-map/device-map.css">
-<script type="text/javascript" src="/state.js"></script>
 <script language="JavaScript" type="text/javascript" src="/js/jquery.js"></script>
+<script type="text/javascript" src="js/httpApi.js"></script>
+<script type="text/javascript" src="/state.js"></script>
 <script language="JavaScript" type="text/javascript" src="/client_function.js"></script>
 <script type="text/javascript" src="/help.js"></script>
 <script type="text/javascript" src="/general.js"></script>
 <script type="text/javascript" src="/popup.js"></script>
 <script type="text/javascript" src="/md5.js"></script>
 <script type="text/javascript" src="/validator.js"></script>
-<script type="text/javascript" src="js/httpApi.js"></script>
 <style>
 </style>
 <script>
@@ -40,7 +40,7 @@ if(based_modelid === 'GT-AXE16000'){
 	var radio_5_2 = '<% nvram_get("wl1_radio"); %>';
 	var radio_6 = '<% nvram_get("wl2_radio"); %>';
 }
-else if(based_modelid === 'GT10'){
+else if(based_modelid === 'GT10' || based_modelid === 'RT-AX9000'){
 	radio_2 = '<% nvram_get("wl2_radio"); %>';
 	radio_5 = '<% nvram_get("wl0_radio"); %>';
 	var radio_5_2 = '<% nvram_get("wl1_radio"); %>';
@@ -310,7 +310,7 @@ function gen_gntable_tr(unit, gn_array, slicesb){
 	if(based_modelid === 'GT-AXE16000'){
 		unit = (unit+3)%4;
 	}
-	else if(based_modelid === 'GT10'){
+	else if(based_modelid === 'GT10' || based_modelid === 'RT-AX9000'){
 		unit = (unit+2)%3;
 	}
 
@@ -537,7 +537,7 @@ function gen_gntable(){
 		gn_array_5g_2_tmp = gn_array_5g;
 		var gn_array_6g_tmp = gn_array_5g_2;
 	}
-	else if(based_modelid === 'GT10'){
+	else if(based_modelid === 'GT10' || based_modelid === 'RT-AX9000'){
 		gn_array_2g_tmp = gn_array_5g_2;
 		gn_array_5g_tmp = gn_array_2g;
 		gn_array_5g_2_tmp = gn_array_5g;

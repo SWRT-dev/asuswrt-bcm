@@ -11,11 +11,11 @@
 <title><#Web_Title#> - TR-069 Client</title>
 <link rel="stylesheet" type="text/css" href="index_style.css"> 
 <link rel="stylesheet" type="text/css" href="form_style.css">
+<script type="text/javascript" src="/js/jquery.js"></script>
 <script language="JavaScript" type="text/javascript" src="/state.js"></script>
 <script language="JavaScript" type="text/javascript" src="/general.js"></script>
 <script language="JavaScript" type="text/javascript" src="/popup.js"></script>
 <script type="text/javascript" language="JavaScript" src="/help.js"></script>
-<script type="text/javascript" src="/js/jquery.js"></script>
 
 <style type="text/css">
 .contentM_qis{
@@ -163,19 +163,19 @@ function cal_panel_block(){
                 		<td valign="top">
 							<table width="100%" id="page_cert" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
 								<tr>
-									<th>Certificate Authority</th>
+									<th><#vpn_openvpn_KC_CA#></th>
 									<td>
 										<textarea rows="8" class="textarea_ssh_table" id="edit_tr_ca_cert" name="edit_tr_ca_cert" cols="65" maxlength="2999"><% nvram_clean_get("tr_ca_cert"); %></textarea>
 									</td>
 								</tr>
 								<tr>
-									<th>Client Certificate</th>
+									<th><#vpnc_Client_Cert#></th>
 									<td>
 										<textarea rows="8" class="textarea_ssh_table" id="edit_tr_client_cert" name="edit_tr_client_cert" cols="65" maxlength="2999"><% nvram_clean_get("tr_client_cert"); %></textarea>
 									</td>
 								</tr>
 								<tr>
-									<th>Client Key</th>
+									<th><#vpnc_Client_Key#></th>
 									<td>
 										<textarea rows="8" class="textarea_ssh_table" id="edit_tr_client_key" name="edit_tr_client_key" cols="65" maxlength="2999"><% nvram_clean_get("tr_client_key"); %></textarea>
 									</td>

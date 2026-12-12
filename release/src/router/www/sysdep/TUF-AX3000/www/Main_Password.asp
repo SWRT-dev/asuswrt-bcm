@@ -221,8 +221,16 @@ var is_SG_sku = (function(){
 var isIE8 = navigator.userAgent.search("MSIE 8") > -1; 
 var isIE9 = navigator.userAgent.search("MSIE 9") > -1; 
 
+ var secure_default = (function(){
+    var rc_support = '<% nvram_get("rc_support"); %>';
+    return (rc_support.search("secure_default") == -1) ? false : true;
+})();
+
 function initial(){
-	if(is_KR_sku || is_SG_sku || is_AA_sku)
+	if(`<% nvram_get("force_chgpass"); %>` == 1)
+		document.getElementById("QIS_pass_desc1").innerHTML ="To enhance security, a new password policy has been implemented.";
+
+	if(is_KR_sku || is_SG_sku || is_AA_sku || secure_default)
 		document.getElementById("KRHint").style.display = "";
 
 	if(isIE8 || isIE9){
@@ -301,6 +309,8 @@ function check_common_string(pwd, flag){
 // ---------- Viz add common string check for password 2015.09 end--------
 
 function validForm(){
+	if($("#defpassCheckbox").prop('checked')) return true;
+
 	if(!validator.chkLoginId(document.form.http_username_x)){
 		return false;
 	}
@@ -321,7 +331,7 @@ function validForm(){
 			return false;                   
 	}
 
-	if(is_KR_sku || is_SG_sku || is_AA_sku){		/* MODELDEP by Territory Code */
+	if(is_KR_sku || is_SG_sku || is_AA_sku || secure_default){		/* MODELDEP by Territory Code */
 		if(!validator.chkLoginPw_KR(document.form.http_passwd_x)){
 			return false;
 		}
@@ -539,7 +549,7 @@ function showError(str){
 		</div>
 		<div class="login-title-desc">
 			<div class="desc"><#Web_Title2#> is currently not protected and uses an unsafe default username and password.</div>
-			<div class="desc"><#QIS_pass_desc1#></div>
+			<div class="desc" id="QIS_pass_desc1"><#QIS_pass_desc1#></div>
 			<div id="KRHint" class="desc" style="display: none;"><#JS_validLoginPWD#></div>
 		</div>
 		<div>
@@ -555,6 +565,48 @@ function showError(str){
 			<div class="input-container">
 				<input type="password" id="http_passwd_2_x" name="http_passwd_2_x" tabindex="3" class="form-input" maxlength="33" autocapitalize="off" autocomplete="off" placeholder="<#Confirmpassword#>">
 			</div>
+			<div style="font-size: 16pt; display:none">
+				<input id="defpassCheckbox" type="checkbox" style="height:30px;width:30px;vertical-align: middle;">Use the default settings
+			</div>
+			<script>
+				$("#defpassCheckbox").change(function(){
+					var status = $(this).is(':checked');
+					if(status){
+						$("[name='http_username_x']")
+							.val("")
+							.prop('disabled', true)
+							.css({opacity: "0.3"})
+
+						$("[name='http_passwd_x']")
+							.val("")
+							.prop('disabled', true)
+							.css({opacity: "0.3"})
+
+						$("[name='http_passwd_2_x']")
+							.val("")
+							.prop('disabled', true)
+							.css({opacity: "0.3"})
+					}
+					else{
+						$("[name='http_username_x']")
+							.prop('disabled', false)
+							.css({opacity: "1"})
+
+						$("[name='http_passwd_x']")
+							.prop('disabled', false)
+							.css({opacity: "1"})
+
+						$("[name='http_passwd_2_x']")
+							.prop('disabled', false)
+							.css({opacity: "1"})						
+					}
+				})
+
+				if(isSupport("defpass")){
+					$("#defpassCheckbox").parent().show();
+					$("#defpassCheckbox").prop('checked', true).change()
+				}
+			</script>
 			<div id="error_status_field" class="error-hint-bg" style="display: none;" ></div>
 			<div id="btn_modify" class="login-btn-bg" onclick="submitForm();"><#CTL_modify#></div>
 			<div id="loadingIcon" class="loading-icon" style="display:none;">

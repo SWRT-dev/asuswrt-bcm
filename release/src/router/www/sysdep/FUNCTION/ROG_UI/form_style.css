@@ -1013,7 +1013,7 @@ color:#FFFFFF;
 	display: block;
 	padding: 5px 5px 0 12px;
 	line-height: 20px;
-	font-family: Microsoft Yahei UI, Arial, Helvetica, MS UI Gothic, MS P Gothic, sans-serif;
+	font-family: Arial, Helvetica, MS UI Gothic, MS P Gothic, Microsoft Yahei UI, sans-serif;
 	font-size: 13px;
 	border-radius: 5px 5px 0 0;
 }
@@ -1026,7 +1026,7 @@ color:#FFFFFF;
 
 .tabclick_NW {
 	font-weight: bolder;
-	font-family: Microsoft Yahei UI, Verdana, MS UI Gothic, MS P Gothic, sans-serif;
+	font-family: Verdana, MS UI Gothic, MS P Gothic, Microsoft Yahei UI, sans-serif;
 	color: White;
 	display: block;
 	float: left;
@@ -1044,7 +1044,7 @@ color:#FFFFFF;
 	font-weight: bolder;
 	white-space:nowrap;
 	font-weight: bolder;
-	font-family: Microsoft Yahei UI, Arial, Helvetica, MS UI Gothic, MS P Gothic, sans-serif;
+	font-family: Arial, Helvetica, MS UI Gothic, MS P Gothic, Microsoft Yahei UI, sans-serif;
 	display: block;
 	padding: 5px 5px 0 12px;
 	line-height: 20px;
@@ -2103,7 +2103,7 @@ padding-top:1px;
 	background: rgb(104,5,22);
 }
 .monitor_qos_bg{
-	background: rgb(62,3,13);
+	background: rgba(100, 100, 100, .1);
 }
 .arrow_up{
 	border-color:rgb(62,3,13) rgb(62,3,13) rgb(8,255,240) rgb(62,3,13);
@@ -2157,19 +2157,6 @@ padding-top:1px;
 	width: 3px; 
 	height: 102px;
 	background: #354248;
-}
-.oauth_google_btn{
-	float: left;
-	background: transparent url(images/New_ui/btn_google_signin_dark_normal_web.png) no-repeat scroll center top;
-	width: 133px;
-	height: 26px;
-	cursor: pointer;
-}
-.oauth_google_status{
-	float: left;
-	margin-top: 3px;
-	margin-left: 5px;
-	display: none;
 }
 .quotabar{
 	background: #8DB6D8;

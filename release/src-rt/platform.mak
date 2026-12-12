@@ -130,6 +130,10 @@ export PLATFORM := $(PLATFORM_ARCH)
 endif
 endif
 
+ifeq ($(MXL371X),y)
+export BCMKERNEL := $(SRCBASE)/kernel/bcmkernel
+endif
+
 EXTRA_CFLAGS := -DLINUX26 -DCONFIG_BCMWL5 -DDEBUG_NOISY -DDEBUG_RCTEST -pipe -DTTEST 
 
 export CONFIG_LINUX26=y
@@ -157,6 +161,10 @@ define platformRouterOptions
 	if [ "$(BCM_OAM)" = "y" ]; then \
 		sed -i "/RTCONFIG_BCM_OAM/d" $(1); \
 		echo "RTCONFIG_BCM_OAM=y" >>$(1); \
+	fi; \
+	if [ "$(SWRT_NAME)" = "MR60" ] || [ "$(SWRT_NAME)" = "MS60" ] ; then \
+			sed -i "/RTCONFIG_FIXED_BRIGHTNESS_RGBLED\>/d" $(1); \
+			echo "RTCONFIG_FIXED_BRIGHTNESS_RGBLED=y" >>$(1); \
 	fi; \
 	)
 endef

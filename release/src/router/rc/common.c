@@ -1221,10 +1221,10 @@ const zoneinfo_t tz_list[] = {
         {"PST8DST",	"US/Pacific"},		// (GMT-08:00) Pacific Time (US & Canada)
         {"MST7DST_1",	"US/Mountain"},		// (GMT-07:00) Mountain Time (US & Canada)
         {"MST7_2",	"US/Arizona"},		// (GMT-07:00) Arizona
-	{"MST7DST_3",	"America/Chihuahua"},	// (GMT-07:00) Chihuahua, La Paz, Mazatlan
+	{"MST7_3",	"America/Mazatlan"},	// (GMT-07:00) La Paz, Mazatlan //MST7DST_3
         {"CST6_2",	"Canada/Saskatchewan"},	// (GMT-06:00) Saskatchewan
         {"CST6_3",	"Mexico/General"},	// (GMT-06:00) Guadalajara, Mexico City
-        {"CST6_3_1",	"America/Monterrey"},	// (GMT-06:00) Monterrey
+        {"CST6_3_1",	"America/Monterrey"},	// (GMT-06:00) Monterreyi, Chihuahua
         {"UTC6DST",	"US/Central"},		// (GMT-06:00) Central Time (US & Canada)
         {"EST5DST",	"US/Eastern"},		// (GMT-05:00) Eastern Time (US & Canada)
         {"UTC5_1",	"US/East-Indiana"},	// (GMT-05:00) Indiana (East)    US Eastern
@@ -1235,8 +1235,9 @@ const zoneinfo_t tz_list[] = {
         {"UTC4DST_2",	"America/Santiago"},	// (GMT-04:00) Santiago
         {"NST3.30DST",	"Canada/Newfoundland"},	// (GMT-03:30) Newfoundland
         {"EBST3",	"America/Araguaina"},	// (GMT-03:00) Brasilia //EBST3DST_1
+	{"UTC3DST",	"America/Saint-Pierre-et-Miquelon"},	// (GMT-03:00) Saint Pierre	//UTC2DST
 	{"UTC3",	"America/Araguaina"},	// (GMT-03:00) Buenos Aires, Georgetown
-        {"EBST3DST_2",	"America/Godthab"},	// (GMT-03:00) Greenland
+        {"UTC2_1",	"America/Godthab"},	// (GMT-03:00) Greenland	//EBST3DST_2
         {"UTC2",	"Atlantic/South_Georgia"},	// (GMT-02:00) South Georgia
         {"EUT1DST",     "Atlantic/Azores"},	// (GMT-01:00) Azores
         {"UTC1",        "Atlantic/Cape_Verde"},	// (GMT-01:00) Cape Verde Is.
@@ -1269,7 +1270,7 @@ const zoneinfo_t tz_list[] = {
 	{"UTC-3_5",     "Europe/Volgograd"},    // (GMT+03:00) Volgograd        //UTC-4_7
         {"IST-3",       "Asia/Baghdad"},	// (GMT+03:00) Baghdad
         {"UTC-3_6",     "Asia/Istanbul"},	// (GMT+03:00) Istanbul
-        {"UTC-3.30DST", "Asia/Tehran"},		// (GMT+03:00) Tehran        
+        {"UTC-3.30",	"Asia/Tehran"},		// (GMT+03:00) Tehran       //UTC-3.30DST 
         {"UTC-4_1",     "Asia/Muscat"},		// (GMT+04:00) Abu Dhabi, Muscat
         {"UTC-4_5",     "Europe/Samara"},	// (GMT+04:00) Izhevsk, Samara
 	{"UTC-4_4",     "Asia/Tbilisi"},	// (GMT+04:00) Tbilisi, Yerevan
@@ -1296,7 +1297,7 @@ const zoneinfo_t tz_list[] = {
         {"UTC-8_1",     "Asia/Irkutsk"},	// (GMT+08:00) Irkutsk
         {"UTC-9_1",     "Asia/Seoul"},		// (GMT+09:00) Seoul
         {"UTC-9_3",     "Asia/Yakutsk"},	// (GMT+09:00) Yakutsk
-        {"JST",         "Asia/Tokyo"},		// (GMT+09:00) Osaka, Sapporo, Tokyo
+        {"JST-9",       "Asia/Tokyo"},		// (GMT+09:00) Osaka, Sapporo, Tokyo
         {"CST-9.30",    "Australia/Darwin"},	// (GMT+09:30) Darwin
         {"UTC-9.30DST", "Australia/Adelaide"},	// (GMT+09:30) Adelaide
         {"UTC-10DST_1", "Australia/Canberra"},	// (GMT+10:00) Canberra, Melbourne, Sydney
@@ -1345,7 +1346,16 @@ void time_zone_x_mapping(void)
 #endif
 
 	/* pre mapping because time_zone area changed*/
-	if (nvram_match("time_zone", "UTC-12DST")){             /*Fiji*/
+	if (nvram_match("time_zone", "UTC-3.30DST")){
+		nvram_set("time_zone", "UTC-3.30");               /*Tehran*/
+                nvram_set("time_zone_dst", "0");
+	}else if (nvram_match("time_zone", "MST7DST_3")){
+		nvram_set("time_zone", "MST7");               /*Mazatlan*/
+		nvram_set("time_zone_dst", "0");
+	}else if (nvram_match("time_zone", "EBST3DST_2")){
+		nvram_set("time_zone", "UTC2_1");		/*Greenland*/
+		nvram_set("time_zone_dst", "0");
+	}else if (nvram_match("time_zone", "UTC-12DST")){             /*Fiji*/
                 nvram_set("time_zone", "UTC-12_3");
                 nvram_set("time_zone_dst", "0");
         }else if (nvram_match("time_zone", "CST6DST_3")){		/*Guadalajara, Mexico City*/
@@ -1354,28 +1364,29 @@ void time_zone_x_mapping(void)
 	}else if (nvram_match("time_zone", "CST6DST_3_1")){	/*Monterrey*/
                 nvram_set("time_zone", "CST6_3_1");
 		nvram_set("time_zone_dst", "0");
-	}else if (nvram_match("time_zone", "KST-9KDT"))
+	}
+	/*}else if (nvram_match("time_zone", "KST-9KDT"))
 		nvram_set("time_zone", "UCT-9_1");
 	else if (nvram_match("time_zone", "RFT-9RFTDST"))
 		nvram_set("time_zone", "UCT-9_2");
-	else if (nvram_match("time_zone", "UTC-2DST_1"))	/*Minsk*/
+	else if (nvram_match("time_zone", "UTC-2DST_1"))	//Minsk
 		nvram_set("time_zone", "UTC-3_3");
-	else if (nvram_match("time_zone", "UTC-4_2"))		/*Moscow, St. Petersburg*/
+	else if (nvram_match("time_zone", "UTC-4_2"))		//Moscow, St. Petersburg
 		nvram_set("time_zone", "UTC-3_4");
-	else if (nvram_match("time_zone", "UTC-4_3"))		/*Volgograd*/
+	else if (nvram_match("time_zone", "UTC-4_3"))		//Volgograd
 		nvram_set("time_zone", "UTC-3_5");
-	else if (nvram_match("time_zone", "UTC-6_1"))		/*Yekaterinburg*/
+	else if (nvram_match("time_zone", "UTC-6_1"))		//Yekaterinburg
 		nvram_set("time_zone", "UTC-5_1");
-	else if (nvram_match("time_zone", "UTC-7_1"))		/*Novosibirsk*/
+	else if (nvram_match("time_zone", "UTC-7_1"))		//Novosibirsk
 		nvram_set("time_zone", "UTC-6_2");
-	else if (nvram_match("time_zone", "CST-8_2"))		/*Krasnoyarsk*/
+	else if (nvram_match("time_zone", "CST-8_2"))		//Krasnoyarsk
 		nvram_set("time_zone", "CST-7_2");
-	else if (nvram_match("time_zone", "UTC-9_2"))		/*Irkutsk*/
+	else if (nvram_match("time_zone", "UTC-9_2"))		//Irkutsk
 		nvram_set("time_zone", "UTC-8_1");
-	else if (nvram_match("time_zone", "UTC-10_3"))		/*Yakutsk*/
+	else if (nvram_match("time_zone", "UTC-10_3"))		//Yakutsk
 		nvram_set("time_zone", "UTC-9_3");
-	else if (nvram_match("time_zone", "UTC-11_2"))		/*Vladivostok*/
-		nvram_set("time_zone", "UTC-10_4");
+	else if (nvram_match("time_zone", "UTC-11_2"))		//Vladivostok
+		nvram_set("time_zone", "UTC-10_4");*/	
 	else if (nvram_match("time_zone", "UTC-12_1"))          /*Magadan*/
 		nvram_set("time_zone", "UTC-10_6");
 	else if (nvram_match("time_zone", "UTC4.30"))		/*Caracas*/
@@ -1409,6 +1420,13 @@ void time_zone_x_mapping(void)
 	else if (nvram_match("time_zone", "UTC-6_2")){  /*Novosibirsk*/
 		nvram_set("time_zone", "UTC-7_3");
 	}
+	else if (nvram_match("time_zone", "UTC2DST")){	/*Saint-Pierre-et-Miquelon*/
+		nvram_set("time_zone", "UTC3DST");
+	}
+	else if (nvram_match("time_zone", "JST")){	/* convert JST to JST-9 */
+		nvram_set("time_zone", "JST-9");
+	}
+
 
 	len = snprintf(tmpstr, sizeof(tmpstr), "%s", nvram_safe_get("time_zone"));
 	/* replace . with : */
@@ -1427,16 +1445,6 @@ void time_zone_x_mapping(void)
 #endif
 
 	nvram_set("time_zone_x", tmpstr);
-
-	/* special mapping */
-	if (nvram_match("time_zone", "JST"))
-		nvram_set("time_zone_x", "UCT-9");
-#if 0
-	else if (nvram_match("time_zone", "TST-10TDT"))
-		nvram_set("time_zone_x", "UCT-10");
-	else if (nvram_match("time_zone", "CST-9:30CDT"))
-		nvram_set("time_zone_x", "UCT-9:30");
-#endif
 
 	if ((fp = fopen("/etc/TZ", "w")) != NULL) {
 		fprintf(fp, "%s\n", tmpstr);

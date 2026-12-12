@@ -39,9 +39,9 @@ endif
 ifneq ($(findstring _$(strip $(BRCM_CHIP))_,_6858_6846_6856_6878_6855_),)
     DRV_OBJS += mac_drv.o
     DRV_OBJS += bus_drv.o
-    DRV_OBJS += phy_drv.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv.c),phy_drv.o,prebuilt/phy_drv_6855.o)
     DRV_OBJS += phy_drv_mii.o
-    DRV_OBJS += phy_drv_brcm.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv_brcm.c),phy_drv_brcm.o,prebuilt/phy_drv_brcm_6855.o)
     DRV_OBJS += dt_access.o
     DRV_OBJS += dt_parsing.o
     DRV_OBJS += phy_drv_crossbar.o
@@ -90,11 +90,11 @@ ifeq ($(strip ${BRCM_CHIP}),6856)
 endif
 
 ifeq ($(strip ${BRCM_CHIP}),6855)
-    DRV_OBJS += unimac_drv_impl1.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/unimac_drv_impl1.c),unimac_drv_impl1.o,prebuilt/unimac_drv_impl1_6855.o)
     DRV_OBJS += mdio_drv_common.o
     DRV_OBJS += mdio_drv_impl5.o
     DRV_OBJS += bus_drv_mdio_v1.o
-    DRV_OBJS += mac_drv_unimac.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/mac_drv_unimac.c),mac_drv_unimac.o,prebuilt/mac_drv_unimac_6855.o)
     DRV_OBJS += phy_drv_6846_egphy.o
     DRV_OBJS += phy_drv_6856_sgmii.o
     DRV_OBJS += xrdp_led_init.o
@@ -103,7 +103,7 @@ ifeq ($(strip ${BRCM_CHIP}),6855)
     DRV_OBJS += phy_drv_ext3.o
     DRV_OBJS += phy_mac_sec.o
     DRV_OBJS += phy_mac_sec_list.o
-    DRV_OBJS += $(if $(wildcard gpy211.c),gpy211.o,prebuilt/gpy211_6855.o)
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/gpy211.c),gpy211.o,prebuilt/gpy211_6855.o)
     DRV_OBJS += sha256.o   
     DRV_OBJS += brcm_rgmii.o
     EXTRA_CFLAGS += -DBRCM_RGMII
@@ -149,9 +149,9 @@ endif
 ifneq ($(findstring _$(strip $(BRCM_CHIP))_,_63138_63148_4908_63158_63178_47622_63146_4912_6813_6756_),)
     DRV_OBJS += mac_drv.o
     DRV_OBJS += bus_drv.o
-    DRV_OBJS += phy_drv.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv.c),phy_drv.o,prebuilt/phy_drv_4912.o)
     DRV_OBJS += phy_drv_mii.o
-    DRV_OBJS += phy_drv_brcm.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv_brcm.c),phy_drv_brcm.o,prebuilt/phy_drv_brcm_4912.o)
     DRV_OBJS += dt_access.o
     DRV_OBJS += dt_parsing.o
     DRV_OBJS += phy_drv_crossbar.o
@@ -311,11 +311,11 @@ ifeq ($(strip ${BRCM_CHIP}),63146)
 endif
 
 ifeq ($(strip ${BRCM_CHIP}),4912)
-    DRV_OBJS += unimac_drv_impl1.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/unimac_drv_impl1.c),unimac_drv_impl1.o,prebuilt/unimac_drv_impl1_4912.o)
     DRV_OBJS += bus_drv_sf2.o
     DRV_OBJS += mdio_drv_common.o
     DRV_OBJS += mdio_drv_sf2.o
-    DRV_OBJS += mac_drv_unimac.o
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/mac_drv_unimac.c),mac_drv_unimac.o,prebuilt/mac_drv_unimac_4912.o)
     DRV_OBJS += mac_drv_xport.o
     DRV_OBJS += xport/xport_drv.o
     DRV_OBJS += xport/xport_stats.o
@@ -332,7 +332,7 @@ ifeq ($(strip ${BRCM_CHIP}),4912)
     DRV_OBJS += phy_drv_dsl_848xx.o
     DRV_OBJS += phy_drv_146class_serdes.o
     DRV_OBJS += phy_drv_ext3.o
-    DRV_OBJS += $(if $(wildcard gpy211.c),gpy211.o,prebuilt/gpy211_4912.o)
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/gpy211.c),gpy211.o,prebuilt/gpy211_4912.o)
     DRV_OBJS += phy_mac_sec.o
     DRV_OBJS += phy_mac_sec_list.o
     DRV_OBJS += sha256.o

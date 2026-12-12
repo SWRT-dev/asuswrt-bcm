@@ -27,6 +27,18 @@ var bw_160_support = (function(){
 	return false;
 })();
 
+var band6gBW160_limit = (function(){
+	if(isSupport('wifi6e') || isSupport('wifi7')){
+		if(based_modelid == "GT-AXE11000" 
+		|| based_modelid == "RT-AXE95Q" 
+		|| based_modelid == "ET12"){
+			return true
+		}
+	}
+	
+	return false;
+})();
+
 var wl1 = {
 	"channel_20m": [],
 	"channel_40m": [],
@@ -451,9 +463,62 @@ function wl_chanspec_list_change(){
 			wl_channel_list_6g = JSON.parse('<% channel_list_5g_2(); %>');
 			if(band6g_support){		// due to GT-AXE11000 does not support
 				if(document.getElementById('psc6g_checkbox').checked){
-					wl_channel_list_6g = ['37', '53', '69', '85', '101', '117', '133', '149', '165', '181', '197', '213'];
+					if(band6gBW160_limit){
+						let pscChannelAll = ['37', '53', '69', '85', '101', '117', '133', '149', '165', '181', '197', '213'];
+						let pscChannel = [];
+						pscChannelAll.forEach((element) => {
+							if (wl_channel_list_6g.indexOf(element) !== -1) {
+								pscChannel.push(element);
+							}
+						});
+
+						wl_channel_list_5g_2 = [...pscChannel];
+						if (ttc.indexOf("CH") != -1) {
+                            wl_channel_list_5g_2 = ["37", "53", "69", "85"];
+							pscChannelAll = ['37', '53', '69', '85'];
+							pscChannel = [];
+							pscChannelAll.forEach((element) => {
+								if (wl_channel_list_6g.indexOf(element) !== -1) {
+									pscChannel.push(element);
+								}
+							});
+
+							wl_channel_list_5g_2 = [...pscChannel];
+                        }
+					}
+					else{						
+						let pscChannelAll = ['5', '21', '37', '53', '69', '85', '101', '117', '133', '149', '165', '181', '197', '213'];
+						let pscChannel = [];
+						pscChannelAll.forEach((element) => {
+							if (wl_channel_list_6g.indexOf(element) !== -1) {
+								pscChannel.push(element);
+							}
+						});
+
+						wl_channel_list_5g_2 = [...pscChannel];
+						if (ttc.indexOf("CH") != -1) {
+							pscChannelAll = ["5", "21", "37", "53", "69", "85"];
+							pscChannel = [];
+							pscChannelAll.forEach((element) => {
+								if (wl_channel_list_6g.indexOf(element) !== -1) {
+									pscChannel.push(element);
+								}
+							});
+
+							wl_channel_list_5g_2 = [...pscChannel];
+                        }
+					}
+
 					if(is_EU_sku || ttc.indexOf('AU') != -1 || ttc.indexOf('AA') != -1){
-						wl_channel_list_6g = ['5', '21', '37', '53', '69', '85'];
+						let pscChannelAll = ['5', '21', '37', '53', '69', '85'];
+						let pscChannel = [];
+						pscChannelAll.forEach((element) => {
+							if (wl_channel_list_6g.indexOf(element) !== -1) {
+								pscChannel.push(element);
+							}
+						});
+
+						wl_channel_list_6g = [...pscChannel];
 					}
 				}
 
@@ -464,7 +529,7 @@ function wl_chanspec_list_change(){
 							wl_channel_list_6g.splice(i, 1);
 						}
 					}
-					else if(_channel < 30 || _channel > 221){	// remove 1, 5, 9, 13, 17, 21, 25, 29, 225, 229, 233
+					else if(band6gBW160_limit && (_channel < 30 || _channel > 221)){	// remove 1, 5, 9, 13, 17, 21, 25, 29, 225, 229, 233
 						wl_channel_list_6g.splice(i, 1);
 					}
 				}

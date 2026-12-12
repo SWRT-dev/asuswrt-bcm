@@ -219,7 +219,7 @@ configure: $(ubootobjdir)/.config  $(splobjdir)/.config gen_html_headers rt_ver
 ifeq ($(strip $(BLD_COMMON)),y)
 	-rm -f $(ubootobjdir)/include/generated/hashtable.h
 endif
-	@cp -ar $(objdir).$(shell echo $(BUILD_NAME) | tr A-Z a-z)/* $(objdir)/
+	-cp -ar $(objdir).$(shell echo $(BUILD_NAME) | tr A-Z a-z)/* $(objdir)/
 
 $(splobjdir)/.config : $(UB)/configs/$(splconfig) | unpack changed_check 
 	$(MAKE) -C $(UB) O=$(splobjdir) $(splconfig)  HOSTCC="$(HOSTCC)"
@@ -782,7 +782,13 @@ endif
 	# Generate RAW images for nand flash programmers
 	@$(call gen_nand_raw_imgs,"128","2048")
 	@$(call gen_nand_raw_imgs,"256","4096")
+ifeq ($(BCM4906_504),y)
+	cp obj/binaries/bcm9$(CUR_CHIP_PROFILE)G_nand_squashfs_loader_update.pkgtb obj/binaries/$(IMGNAME)_nand_squashfs_loader.pkgtb
+	cp obj/binaries/bcm9$(CUR_CHIP_PROFILE)G_nand_squashfs_update.pkgtb obj/binaries/$(IMGNAME)_nand_squashfs.pkgtb
+else
+	cp obj/binaries/bcm9$(CUR_CHIP_PROFILE)GW_nand_squashfs_loader_update.pkgtb obj/binaries/$(IMGNAME)_nand_squashfs_loader.pkgtb
 	cp obj/binaries/bcm9$(CUR_CHIP_PROFILE)GW_nand_squashfs_update.pkgtb obj/binaries/$(IMGNAME)_nand_squashfs.pkgtb
+endif
 
 # Image bundles for emmc
  

@@ -18,6 +18,7 @@ extern "C" {
 #endif
 
 #include <shared.h>
+#include <aae_ipc.h>
 
 
 #include <assert.h>
@@ -77,6 +78,8 @@ static unsigned char sn_hash[65] = {0};
 static int tencentgame_download_enable_tmp = 0;
 
 MQTTContext_t mqttContext_g;
+
+int check_mqtt_timer = 0;
 
 int get_mqtt_session_number = 0;
 
@@ -194,7 +197,7 @@ int publish_waiting = 0;
 /**
  * @brief Timeout for MQTT_ProcessLoop function in milliseconds.
  */
-#define MQTT_PROCESS_LOOP_TIMEOUT_MS        ( 500U )
+#define MQTT_PROCESS_LOOP_TIMEOUT_MS        ( 200U )
 
 /**
  * @brief The maximum time interval in seconds which is allowed to elapse
@@ -224,7 +227,7 @@ int publish_waiting = 0;
 /**
  * @brief Delay in seconds between two iterations of subscribeTopic().
  */
-#define MQTT_SUBPUB_LOOP_DELAY_SECONDS      ( 15U )
+#define MQTT_SUBPUB_LOOP_DELAY_SECONDS      ( 30U )
 
 /**
  * @brief Transport timeout in milliseconds for transport send and receive.
@@ -837,67 +840,11 @@ static void handleIncomingPublish( MQTTPublishInfo_t * pPublishInfo,
     }
 
 
-    // JSONStatus_t result = JSONSuccess;
-
-
-    // /* Make sure the payload is a valid json document. */
-    // result = JSON_Validate( pPublishInfo->pPayload,
-    //                         pPublishInfo->payloadLength );
-
-    // if( result != JSONSuccess )
-    // {
-    //     LogError( ( "Incoming data: The json document is invalid!!" ) );
-    //     Cdbg(APP_DBG, "Received JSON is not valid");
-    //     return;
-    // }
-
-
-    // uint32_t version = 0U;
-    // uint32_t newState = 0U;
-    // char * sessionValue = NULL;
-    // uint32_t sessionValueLength = 0U;
-
-    // if( result == JSONSuccess )
-    // {
-    //     /* Then we start to get the version value by JSON keyword "version". */
-    //     result = JSON_Search( ( char * ) pPublishInfo->pPayload,
-    //                           pPublishInfo->payloadLength,
-    //                           "session",
-    //                           sizeof( "session" ) - 1,
-    //                           &sessionValue,
-    //                           ( size_t * ) &sessionValueLength );
-    // }
-    // else
-    // {
-    //     LogError( ( "The json document is invalid!!" ) );
-    // }
-
-
-
-
-    // if( result == JSONSuccess )
-    // {
-    //     LogInfo( ( "session: %.*s", sessionValueLength, sessionValue ) );
-
-    // }
-    // else
-    // {
-    //     LogError( ( "No session in json document!!" ) );
-    // }
-
-
-    // LogInfo( ( "session: %d, %s", sessionValueLength, sessionValue ) );
-
-
     time_t session_receive_time = time(NULL);
-
-    LogInfo( ( "session_receive_time : %ld", session_receive_time) );
-    LogInfo( ( "session_receive_time_tmp : %ld", session_receive_time_tmp) );
 
 
     if(strstr(subscribe_topic, SHADOW_NAME_REMOTE_CONNECTION)) {
         Cdbg(APP_DBG, "Get remote connection [topic], run remote function(waiting), len = %d, msg = %s", strlen(shadowRxBuf), shadowRxBuf);
-        LogInfo( ( "Get remote connection [topic],  run remote function(waitin), len = %d, msg = %s", strlen(shadowRxBuf), shadowRxBuf) );
         return;
     }
 
@@ -917,8 +864,7 @@ static void handleIncomingPublish( MQTTPublishInfo_t * pPublishInfo,
     } else if( strstr(subscribe_topic, "asus") && strstr(subscribe_topic, "httpd") 
                && strstr(subscribe_topic, "update")  ) {
 
-        Cdbg(APP_DBG, "Get test session 123456789 msg, len = %d, msg = %s", strlen(shadowRxBuf), shadowRxBuf);
-        LogInfo( ( "Get remote connectioGet test session 123456789 msg, len = %d, msg = %s", strlen(shadowRxBuf), shadowRxBuf) );
+        Cdbg(APP_DBG, "Get test session msg, len = %d, msg = %s", strlen(shadowRxBuf), shadowRxBuf);
 
         return;
 
@@ -933,7 +879,6 @@ static void handleIncomingPublish( MQTTPublishInfo_t * pPublishInfo,
         }
 
         get_mqtt_dif_session_number++;
-        LogInfo( ( "get_mqtt_dif_session_number -> %d\n" , get_mqtt_dif_session_number) );
 
         tencentgame_data_process(shadowRxBuf, subscribe_topic);
 
@@ -1192,8 +1137,8 @@ static int establishMqttSession( MQTTContext_t * pMqttContext,
         returnStatus = EXIT_FAILURE;
         LogError( ( "Connection with MQTT broker failed with status %s.",
                     MQTT_Status_strerror( mqttStatus ) ) );
-        Cdbg(APP_DBG, "Connection with MQTT broker failed with status %s.",
-                    MQTT_Status_strerror( mqttStatus ) );
+        Cdbg(APP_DBG, "Connection with MQTT broker failed with status %s, mqttStatus = %d",
+                    MQTT_Status_strerror( mqttStatus ), mqttStatus);
     }
     else
     {
@@ -1303,8 +1248,10 @@ void asus_remote_connection(const char * shadowRxBuf, const char * subscribe_top
     Cdbg(APP_DBG, "parse_receive_remote_connection, enable_status = %d", enable_status);
 
     if(enable_status == 1) {
-        Cdbg(APP_DBG, "cm_sendIpcHandler -> ipc > %s -> msg = %s", MASTIFF_IPC_SOCKET_PATH, shadowRxBuf);
-        cm_sendIpcHandler(MASTIFF_IPC_SOCKET_PATH, shadowRxBuf, strlen(shadowRxBuf));
+		char event[AAE_MAX_IPC_PACKET_SIZE];
+		snprintf(event, sizeof(event), AAE_AWSIOT_GENERIC_MSG, EID_AWSIOT_TUNNEL_ENABLE);
+         Cdbg(APP_DBG, "cm_sendIpcHandler -> ipc > %s -> msg = %s", MASTIFF_IPC_SOCKET_PATH, event);
+         cm_sendIpcHandler(MASTIFF_IPC_SOCKET_PATH, event, strlen(event));
     }
 
 
@@ -1955,22 +1902,24 @@ void init_basic_data()
 
     while(1) {
 
+        if (nvram_get_int("ASUS_EULA") == 0)
+        {
+            sleep(30);
+            continue;
+        }
+
         ready_count++;
 
         int ntp_ready = nvram_get_int("ntp_ready");
 
-        int svc_ready = nvram_get_int("svc_ready");
-
         int link_internet = nvram_get_int("link_internet"); // 2 -> connected
 
-        if((svc_ready == 1) && (ntp_ready == 1) && (link_internet == 2)) {
-            Cdbg(APP_DBG, "waiting svc_ready -> %d, ntp_ready -> %d, link_internet -> %d", svc_ready, ntp_ready, link_internet);
-            LogInfo( ( "waiting svc_ready -> %d, ntp_ready -> %d, link_internet -> %d", svc_ready, ntp_ready, link_internet) );
+        if((ntp_ready == 1) && (link_internet == 2)) {
+            Cdbg(APP_DBG, "waiting ntp_ready -> %d, link_internet -> %d", ntp_ready, link_internet);
             break;
         } else {
             if(ready_count < 3) {
-                // Cdbg(APP_DBG, "waiting svc_ready -> %d, link_internet -> %d, tencent_download_enable -> %d", svc_ready, link_internet, tencent_download_enable);
-                // LogInfo( ( "waiting svc_ready -> %d, link_internet -> %d, tencent_download_enable -> %d", svc_ready, link_internet, tencent_download_enable) );
+                // Cdbg(APP_DBG, "waiting link_internet -> %d, tencent_download_enable -> %d", link_internet, tencent_download_enable);
             }
         }
         sleep(30);
@@ -2082,11 +2031,9 @@ static int tencentgame_download_enable(MQTTContext_t * pMqttContext)
                                     total_space,
                                     available_space);
 
-
     LogInfo( ( "publish topic len = %d -> %s\ndata len=%d -> %s", strlen(shadow_update_topic), shadow_update_topic, strlen(publish_data), publish_data ) );
 
     Cdbg(APP_DBG, "publish topic len = %d -> %s\ndata len=%d -> %s", strlen(shadow_update_topic), shadow_update_topic, strlen(publish_data), publish_data);
-
 
     int returnStatus = EXIT_SUCCESS;
 
@@ -2095,7 +2042,6 @@ static int tencentgame_download_enable(MQTTContext_t * pMqttContext)
     if (returnStatus == SUCCESS) {
         LogInfo( ( "tencent_download_enable topic[%s] publish success", shadow_update_topic) );
         Cdbg(APP_DBG, "topic[%s] publish success", shadow_update_topic);
-        Cdbg2(APP_DBG, 1, "awsiot init : basic data publish success");
     } else {
         LogError( ( "tencent_download_enable publish error, topic = %s", shadow_update_topic) );
         Cdbg(APP_DBG, "topic publish error , topic = %s", shadow_update_topic);
@@ -2209,6 +2155,14 @@ int run_subscribe_topic(MQTTContext_t * pMqttContext, bool * pMqttSessionEstabli
 
     do {
         while_count++;
+
+        if (nvram_get_int("ASUS_EULA") == 0)
+        {
+            //- EULA level is not allow and exit awsiot.
+            Cdbg(APP_DBG, "EULA level is not allow and exit awsiot.");
+            returnStatus = EXIT_AWSIOT;
+            break;
+        }
 
         if(publish_running) {
             sleep( WAITING_PUBLISHES_SECONDS );
@@ -2445,6 +2399,30 @@ static size_t header_callback(char *buffer, size_t size,
   return nitems * size;
 }
 
+int check_mqtt_port() {
+
+    int ret = -1;
+    FILE *fp;
+    char cmd[128] = {0};
+
+    strlcpy(cmd, "netstat -na | grep 8883 2>&1" , sizeof(cmd));
+    if ((fp = popen(cmd, "r")) != NULL)
+    {
+        while (fgets(cmd, sizeof(cmd), fp) != NULL)
+        {
+            if (strlen(cmd) > 5)
+            {
+                ret = 0;
+                break;
+            }
+            else
+                ret = -1;
+        }
+        pclose(fp);
+    }
+    return ret;
+}
+
 int main( int argc, char ** argv )
 {
 
@@ -2452,10 +2430,6 @@ int main( int argc, char ** argv )
     CF_OPEN(APP_LOG_PATH,  FILE_TYPE | CONSOLE_TYPE | SYSLOG_TYPE);
     // CF_OPEN(AWS_DEBUG_TO_FILE, FILE_TYPE );
     // CF_OPEN(AWS_DEBUG_TO_CONSOLE,  CONSOLE_TYPE | SYSLOG_TYPE | FILE_TYPE);
-
-	if(APP_DBG) {
-		write_file(AWS_DEBUG_TO_FILE, " ");
-	}
 
     init_basic_data();
 
@@ -2468,8 +2442,6 @@ int main( int argc, char ** argv )
 
     // ipc : call [mastiff && aaews]
     awsiot_ipc_start();
-
-    Cdbg2(APP_DBG, 1, "awsiot start");
 
     int returnStatus = EXIT_SUCCESS;
     MQTTContext_t mqttContext = { 0 };
@@ -2505,19 +2477,18 @@ int main( int argc, char ** argv )
             if( returnStatus == EXIT_FAILURE )
             {
 
-                /* Log error to indicate connection failure after all
-                 * reconnect attempts are over. */
-                // LogError( ( "Failed to connect to MQTT broker %.*s.",
-                //             AWS_IOT_ENDPOINT_LENGTH,
-                //             AWS_IOT_ENDPOINT ) );
+                /* connection failure after all reconnect attempts are over. */
+                Cdbg(APP_DBG, "TCP connection cannot be established, Failed to connect to MQTT broker %s, ntp_ready = %d, link_internet = %d",
+                            awsiot_endpoint, nvram_get_int("ntp_ready"), nvram_get_int("link_internet"));
 
-                // Cdbg(APP_DBG, "Failed to connect to MQTT broker %.*s.",
-                //             AWS_IOT_ENDPOINT_LENGTH,
-                //             AWS_IOT_ENDPOINT);
+                if(check_mqtt_port() < 0) {
+                    check_mqtt_timer++;
+                }
 
-
-                Cdbg(APP_DBG, "Failed to connect to MQTT broker %s.",
-                            awsiot_endpoint);
+                if(check_mqtt_timer > 5) {
+                    Cdbg(APP_DBG, "check_mqtt_timer = %d, restart", check_mqtt_timer);
+                    break;
+                }
 
             }
             else
@@ -2539,11 +2510,11 @@ int main( int argc, char ** argv )
             /* End TLS session, then close TCP connection. */
             ( void ) Openssl_Disconnect( &networkContext );
 
-            if(returnStatus == EXIT_AWSIOT) {
-                break;
-            }
+            // if(returnStatus == EXIT_AWSIOT) {
+            //     break;
+            // }
 
-            LogInfo( ( "Openssl disconnect, Short delay before starting the next iteration....\n" ) );
+            Cdbg(APP_DBG, "Openssl disconnect, Short delay before starting the next iteration....");
             sleep( MQTT_SUBPUB_LOOP_DELAY_SECONDS );
         }
     }
@@ -2551,7 +2522,6 @@ int main( int argc, char ** argv )
 
     LogInfo( ( "exit awsiot, waiting restart") );
     Cdbg(APP_DBG, "exit awsiot, waiting restart");
-    Cdbg2(APP_DBG, 1, "exit awsiot, waiting restart");
     exit(0);
 
     return returnStatus;

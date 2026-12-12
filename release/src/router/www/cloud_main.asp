@@ -12,10 +12,10 @@
 <link rel="stylesheet" type="text/css" href="index_style.css"> 
 <link rel="stylesheet" type="text/css" href="form_style.css">
 <link rel="stylesheet" type="text/css" href="app_installation.css">
+<script type="text/javascript" src="/js/jquery.js"></script>
 <script type="text/javascript" src="/state.js"></script>
 <script type="text/javascript" src="/popup.js"></script>
 <script type="text/javascript" src="/help.js"></script>
-<script type="text/javascript" src="/js/jquery.js"></script>
 <script type="text/javascript" src="/switcherplugin/jquery.iphone-switch.js"></script>
 <script type="text/javascript" src="/form.js"></script>
 <script language="JavaScript" type="text/javascript" src="/validator.js"></script>
@@ -120,7 +120,7 @@ function initial(){
 			   aicloud_url += ":" + https_port;
 			}
 
-			document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> <a id=\"cloud_url\" style=\"font-weight: bolder;text-decoration: underline;\" href=\"" + aicloud_url + "\" target=\"_blank\">" + aicloud_url + "</a>";
+			document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> " + aicloud_url;
 
 			/*
 			if(https_port == 443)
@@ -136,17 +136,17 @@ function initial(){
 		case 1:
 			if('<% nvram_get("ddns_enable_x"); %>' == '1' && ddns_hostname != ''){
 				if(https_port == 443) // if the port number of https is 443, hide it
-					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> <a style=\"font-weight: bolder;text-decoration: underline;word-break:break-all;\" href=\"https://"+ ddns_hostname + ":"+ https_port +"\" target=\"_blank\">https://"+ ddns_hostname +"</a><br />";
+					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> https://"+ ddns_hostname +"<br />";
 				else
-					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> <a style=\"font-weight: bolder;text-decoration: underline;word-break:break-all;\" href=\"https://"+ ddns_hostname + ":"+ https_port +"\" target=\"_blank\">https://"+ ddns_hostname +":"+ https_port +"</a><br />";
+					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> https://"+ ddns_hostname +":"+ https_port +"<br />";
 				
 				document.getElementById("accessMethod").innerHTML += '<#aicloud_disk_case12#>';
 			}
 			else{
 				if(https_port == 443) // if the port number of https is 443, hide it
-					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> <a id=\"cloud_url\" style=\"font-weight: bolder;text-decoration: underline;\" href=\"https://<#Web_DOMAIN_NAME#>\" target=\"_blank\">https://<#Web_DOMAIN_NAME#></a>";
+					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> https://<#Web_DOMAIN_NAME#>";
 				else{
-					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> <a id=\"cloud_url\" style=\"font-weight: bolder;text-decoration: underline;\" href=\"https://<#Web_DOMAIN_NAME#>\" target=\"_blank\">https://<#Web_DOMAIN_NAME#></a>";
+					document.getElementById("accessMethod").innerHTML = "<#AiCloud_enter#> https://<#Web_DOMAIN_NAME#>";
                                 	document.getElementById('cloud_url').href = "https://"+ theUrl +":" + https_port;
 	                                document.getElementById('cloud_url').innerHTML = "https://"+ theUrl +":" + https_port;
 				}	
@@ -718,6 +718,9 @@ function update_applist(e){
 														<tr>
 															<td>
 																<ul style="margin: 0px;padding-left:15px;" >
+																	<li style="margin-top:-5px;">
+																	 <#HTTPS_Redirect_Desc2#>
+																	</li>
 																	<li style="margin-top:-5px;">
 																 	<div id="accessMethod"></div>
 																 	</li>

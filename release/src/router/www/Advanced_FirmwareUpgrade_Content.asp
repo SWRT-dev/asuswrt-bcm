@@ -83,7 +83,7 @@
 }
 
 #rbk_Block{
-	font-family: Microsoft Yahei UI, Arial, Helvetica, MS UI Gothic, MS P Gothic, sans-serif;
+	font-family: Arial, Helvetica, MS UI Gothic, MS P Gothic, Microsoft Yahei UI, sans-serif;
 	width:800px;
 	margin-top: -945px;
 }
@@ -102,13 +102,12 @@
 	cursor: pointer;	
 }
 </style>
-
+<script type="text/javascript" src="/js/jquery.js"></script>
 <script language="JavaScript" type="text/javascript" src="/state.js"></script>
 <script language="JavaScript" type="text/javascript" src="/help.js"></script>
 <script language="JavaScript" type="text/javascript" src="/general.js"></script>
 <script language="JavaScript" type="text/javascript" src="/validator.js"></script>
 <script language="JavaScript" type="text/javascript" src="/popup.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/jquery.js"></script>
 <script language="JavaScript" type="text/javascript" src="/js/confirm_block.js"></script>
 <script language="JavaScript" type="text/javascript" src="/switcherplugin/jquery.iphone-switch.js"></script>
 <script language="JavaScript" type="text/javascript" src="/form.js"></script>
@@ -155,10 +154,10 @@ if(pipefw_support || urlfw_support){
 var webs_update_enable_orig = httpApi.nvramGet(["webs_update_enable"],1).webs_update_enable;
 var webs_update_time_orig = httpApi.nvramGet(["webs_update_time"],1).webs_update_time;
 
-var update_time_hour_orig = webs_update_time_orig.split(":")[0].replace(/^0+/, '');
+var update_time_hour_orig = webs_update_time_orig.split(":")[0].replace(/^0/, '');
 update_time_hour_orig = (update_time_hour_orig=="")? "2":update_time_hour_orig;
 
-var update_time_min_orig = (webs_update_time_orig.split(":").length==2)? webs_update_time_orig.split(":")[1].replace(/^0+/, ''):"";
+var update_time_min_orig = (webs_update_time_orig.split(":").length==2)? webs_update_time_orig.split(":")[1].replace(/^0/, ''):"";
 update_time_min_orig = (update_time_min_orig=="")? "0":update_time_min_orig;
 
 var amesh_offline_flag = false;

@@ -1854,7 +1854,6 @@ var validator = {
 			if(flag != "noalert")
 				alert('<#JS_validstr1#> ["]');
 
-			string_obj.value = "";
 			string_obj.focus();
 
 			return false;
@@ -1864,7 +1863,6 @@ var validator = {
 				alert('<#JS_validstr3#> ["]');
 			}
 			
-			string_obj.value = "";
 			string_obj.focus();
 
 			return false;
@@ -1881,7 +1879,6 @@ var validator = {
 				if(flag != "noalert")
 					alert("<#JS_validstr2#> '"+invalid_char+"' !");
 
-				string_obj.value = "";
 				string_obj.focus();
 
 				return false;
@@ -1901,7 +1898,6 @@ var validator = {
 		){
 				
 				alert("<#JS_validLoginPWD#>");
-				string_obj.value = "";
 				string_obj.focus();
 				return false;
 		}
@@ -1910,7 +1906,6 @@ var validator = {
 			if(flag != "noalert")
 				alert('<#JS_validstr1#> ["]');
 
-			string_obj.value = "";
 			string_obj.focus();
 
 			return false;
@@ -1920,7 +1915,6 @@ var validator = {
 				alert('<#JS_validstr3#> ["]');
 			}
 
-			string_obj.value = "";
 			string_obj.focus();
 
 			return false;
@@ -1938,7 +1932,6 @@ var validator = {
 				alert("<#JS_validstr2#> '"+invalid_char+"' !");
 			}
 
-			string_obj.value = "";
 			string_obj.focus();
 			return false;
 		}
@@ -2236,7 +2229,60 @@ var validator = {
 					}
 				}
 			}		
-		}else
+		}
+		else if(flag==4){ //ipv4 plus netmask || ipv6
+			if(obj.value.search("/") == -1 && obj.value.search(":") == -1){ // only IPv4
+				if(!this.ipAddrFinal(obj, obj.name)){
+					obj.focus();
+					obj.select();
+					return false;
+				}
+				else
+					return true;
+			}
+			else if(obj.value.search("/") != -1){ // IP plus netmask
+				if(obj.value.split("/").length > 2){
+					alert(obj.value + " <#JS_validip#>");
+					obj.value = "";
+					obj.focus();
+					obj.select();
+					return false;
+				}
+				else{
+					if(obj.value.split("/")[1] == "" || obj.value.split("/")[1] == 0 || obj.value.split("/")[1] > 32){
+						alert(obj.value + " <#JS_validip#>");
+						obj.value = "";
+						obj.focus();
+						obj.select();
+						return false;
+					}
+					else{
+						var IP_tmp = obj.value;
+						obj.value = obj.value.split("/")[0];
+						if(!this.ipAddrFinal(obj, obj.name)){
+							obj.focus();
+							obj.select();
+							return false;
+						}
+						else{
+							obj.value = IP_tmp;
+							return true;
+						}
+					}
+				}
+			}
+			else if(obj.value.search(":") != -1){	// IPv6
+				if(!this.isLegal_ipv6(obj, 1)){
+					alert(obj.value+" <#JS_validip#>");
+					obj.focus();
+					obj.select();
+					return false;
+				}
+				else
+					return true;
+			}
+		}
+		else
 			return false;
 	},
 
@@ -2366,7 +2412,7 @@ var validator = {
 
 	domainName_flag: function(_value) {
 		//domin name
-		var domainNameFormat = /^((?:(?:(?:\w[\.\-\+]?)*)\w)+)((?:(?:(?:\w[\.\-\+]?){0,62})\w)+)\.(\w{2,6})$/; 
+		var domainNameFormat = /^((?:(?:(?:\w[\.\-\+]?)*)\w)+)((?:(?:(?:\w[\.\-\+]?){0,62})\w)+)\.(\w{2,})$/; 
 		if(domainNameFormat.test(_value))
 			return true;
 		else

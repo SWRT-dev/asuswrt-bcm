@@ -48,7 +48,7 @@ define(function(){
 				"-60":"UTC-1_3",
 				"-120":"UTC-2_1",
 				"-180":"UTC-3_1",
-				"-210":"UTC-3.30DST",
+				"-210":"UTC-3.30",
 				"-240":"UTC-4_5",
 				"-270":"UTC-4.30",
 				"-300":"UTC-5",
@@ -58,11 +58,13 @@ define(function(){
 				"-390":"UTC-6.30",
 				"-420":"UTC-7",
 				"-480":"CCT-8",
-				"-540":"JST",
+				"-540":"JST-9",
 				"-570":"CST-9.30",
 				"-600":"UTC-10_2",
+				"-630":"UTC-10DST_1",
 				"-660":"UTC-11",
 				"-720":"UTC-12",
+				"-765":"NZST-12DST",
 				"-780":"UTC-13"
 			};
 
@@ -77,14 +79,14 @@ define(function(){
 				"300":"EST5DST",
 				"240":"AST4DST",
 				"210":"NST3.30DST",
-				"180":"EBST3DST_2",
-				"120":"UTC2DST",
+				"180":"EBST3",
+				"120":"UTC2",
 				"60":"EUT1DST",
 				"0":"GMT0DST_1",
 				"-60":"UTC-1DST_1",
 				"-120":"UTC-2DST",
 				"-180":"IST-3",
-				"-210":"UTC-3.30DST",
+				"-210":"UTC-3.30",
 				"-240":"UTC-4_1",
 				"-270":"UTC-4.30",
 				"-300":"UTC-5",
@@ -94,11 +96,13 @@ define(function(){
 				"-390":"UTC-6.30",
 				"-420":"UTC-7",
 				"-480":"CCT-8",
-				"-540":"JST",
+				"-540":"JST-9",
 				"-570":"UTC-9.30DST",
 				"-600":"UTC-10DST_1",
+				"-630":"UTC-10DST_1",
 				"-660":"UTC-11",
 				"-720":"NZST-12DST",
+				"-765":"NZST-12DST",
 				"-780":"UTC-13"
 			};
 
@@ -137,7 +141,7 @@ define(function(){
 					return v;
 				}
 				else if(lang == "KR"){
-					if(v == "JST") return "UTC-9_1";
+					if(v == "JST-9") return "UTC-9_1";
 				}
 				else if(lang == "MS"){
 					if(v == "CCT-8") return "SST-8";

@@ -149,6 +149,10 @@ ifneq ($(strip $(BUILD_BRCM_UNFWLCFG)),)
 DBG_LDFLAGS += $(LDFLAGS) -lnvram -lshared $(LIBS)
 endif
 
+ifneq ($(strip $(BCM4906_504)),)
+CFLAGS += -DWL_DEFAULT_NUM_SSID=16
+endif
+
 ALLOWED_LIB_DIRS := /lib:/lib/public:/lib/private
 
 %.o: %.c

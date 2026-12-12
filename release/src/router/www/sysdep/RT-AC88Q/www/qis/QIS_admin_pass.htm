@@ -18,9 +18,9 @@
 	line-height: 20px;
 }
 </style>
+<script type="text/javaScript" src="js/jquery.js"></script>
 <script type="text/javascript" language="JavaScript" src="/state.js"></script>
 <script type="text/javascript" language="JavaScript" src="/help.js"></script>
-<script type="text/JavaScript" language="JavaScript" src="/js/jquery.js"></script>
 <script type="text/JavaScript" language="JavaScript" src="/validator.js"></script>
 <script type="text/javascript">
 var accounts = [<% get_all_accounts(); %>][0];
@@ -300,7 +300,7 @@ function submitForm(){
 		return false;
 	}
 
-	if(is_KR_sku || is_SG_sku || is_AA_sku){		/* MODELDEP by Territory Code */
+	if(is_KR_sku || is_SG_sku || is_AA_sku || isSupport("secure_default")){		/* MODELDEP by Territory Code */
 		if(!validator.string_KR(document.form.http_passwd)){
 			document.form.http_passwd.focus();
 			document.form.http_passwd.select();
