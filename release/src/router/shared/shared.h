@@ -2353,6 +2353,19 @@ typedef struct _phy_info_list {
 } phy_info_list;
 /* phy port related end.*/
 
+struct CHANNEL_MAPPING_TABLE {
+	int nband;
+	int channel;
+	int bandtype;  /*1:LOW 2:HIGH*/
+};
+
+static struct CHANNEL_MAPPING_TABLE channel_mapping_list[] __attribute__ ((unused)) = {
+	{ 2,	13,		-1 },
+	{ 1,	100,	-1 },
+	{ 4,	129,	-1 },
+	{ -1, -1, -1 }
+};
+
 #if defined(RTCONFIG_ALPINE) || defined(RTCONFIG_LANTIQ)
 extern uint32_t get_phy_status(int wan_unit);
 extern uint32_t get_phy_speed(int wan_unit);
@@ -2563,6 +2576,8 @@ extern int get_bw_by_mode_str(char *mode);
 extern int get_bw_by_phymode(int unit, int phymode);
 #endif
 extern int wl_get_bw_cap(int unit, int *bwcap);
+extern int get_bandnum_by_nband(int num);
+extern void check_wlx_nband_type();
 
 #if defined(RTCONFIG_BCMWL6) && defined(RTCONFIG_PROXYSTA)
 extern int get_psta_status(int unit);
@@ -2624,6 +2639,7 @@ extern void create_amas_sys_folder();
 				(ea).octet[5]
 #endif
 
+extern void get_control_channel(int unit, int *channel, int *bw, int *nctrlsb);
 #else	/* !RTCONFIG_AMAS */
 static inline int rtconfig_amas(void) { return 0; }
 #endif	/* RTCONFIG_AMAS */

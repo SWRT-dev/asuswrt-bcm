@@ -1062,7 +1062,7 @@ void rc_ipsec_gen_cert(int skip_checking)
     {
         snprintf(prefix, sizeof(prefix), "wan%d_ipaddr", get_active_wan_unit());
         snprintf(remote_id, sizeof(remote_id), "%s", nvram_safe_get(prefix));
-        if(strlen(remote_id) == 0 || !validate_apply_input_value(remote_id, prefix)){
+        if(strlen(remote_id) == 0 || !validate_apply_input_value(prefix, remote_id)){
             DBG(("[Error]wan ip is not set yet, no any CAs will be created.\n"));
             return;
         }

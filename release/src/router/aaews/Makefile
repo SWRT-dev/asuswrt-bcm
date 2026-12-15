@@ -128,7 +128,7 @@ endif
 ifeq ($(and $(RTCONFIG_IG_SITE2SITE),$(RTCONFIG_WIREGUARD)),y)
 ifeq ($(wildcard $(TOP)/aaews/*.c),)
 $(UAC):
-	-cp -f $(TOP)/aaews/prebuild/aaeuac aaeuac
+	-cp -f $(TOP)/aaews/prebuild/$(BUILD_NAME)/aaeuac aaeuac
 else
 $(UAC): $(UAC).o nat_nvram.o natapi.o $(WSLIB_OBJS) queue_list.o queue_manager.o sync.o ws_caller.o nw_util.o info_report.o
 	$(CC) -fPIC $(CFLAGS) $(LDFLAGS) $(LIBS) $(ROUTER_LDFLAGS) $(ROUTER_LIBS) -o $@ $^

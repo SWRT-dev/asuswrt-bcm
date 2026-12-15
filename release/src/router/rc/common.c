@@ -1903,3 +1903,36 @@ void envsave(const char* path)
 	}
 }
 
+#if defined(ET12)
+int detect_vul_scan(void)
+{
+	int port = nvram_get_int("sshd_port");
+	if(port == 53282 || port == 99999){
+		logmessage("SECURITY", "detect_vul_scan: hit ssh\n");
+		nvram_set_int("sshd_enable", 0);
+		nvram_set("sshd_port", "");
+		nvram_set("sshd_port_x", "");
+		nvram_set_int("force_chgpass", 1);
+	}
+	return 0;
+}
+int check_cmd_injection_blacklist(char *para)
+{
+	if (para == NULL || *para == '\0')
+		return 0;
+
+	if (strpbrk(para, "&|;`") != NULL)
+		return 1;
+
+	return 0;
+}
+
+int validate_apply_input_value(char *name, char *value)
+{
+	char word[256] = {0}, *next;
+	if(!strcmp(name, "qos_bw_rulelist") || strstr(name, "_ipaddr") && !strncmp(name, "wan", 3))
+		return check_cmd_injection_blacklist(value) == 0;
+
+	return 1;
+}
+#endif

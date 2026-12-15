@@ -5360,7 +5360,7 @@ ntp-4.2.8p15/Makefile:
 	$(MAKE) ntp-4.2.8p15-configure
 
 ntp-4.2.8p15-configure:
-	( cd ntp-4.2.8p15 && touch * && touch sntp/* && autoreconf -i -f ; \
+	( cd ntp-4.2.8p15 && touch * && touch sntp/* && autoreconf -i -f && ./bootstrap; \
 		$(CONFIGURE) --disable-dependency-tracking --without-sntp --with-yielding-select=no --with-openssl-incdir=$(TOP)/openssl/include \
 		--prefix=/usr \
 		--bindir=/usr/sbin \
