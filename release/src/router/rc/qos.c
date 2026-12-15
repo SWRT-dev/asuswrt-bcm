@@ -1302,7 +1302,7 @@ static int add_bandwidth_limiter_rules(char *pcWANIF)
 
 	g = buf = strdup(nvram_safe_get("qos_bw_rulelist"));
 
-	if(!validate_apply_input_value(g, "qos_bw_rulelist"))
+	if(!validate_apply_input_value("qos_bw_rulelist", g))
 		goto QOS_BW_END;
 
 	while (g) {
@@ -1450,7 +1450,7 @@ static int start_bandwidth_limiter(void)
 
 	g = buf = strdup(nvram_safe_get("qos_bw_rulelist"));
 
-	if(!validate_apply_input_value(g, "qos_bw_rulelist"))
+	if(!validate_apply_input_value("qos_bw_rulelist", g))
 		goto QOS_BW_END;
 
 	while (g) {
