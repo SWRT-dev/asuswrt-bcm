@@ -25,6 +25,7 @@
 |rt-ax86u_pro|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax88u_pro|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |xt12|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
+|et12|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=gt6et12)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |tuf-ax5400_v2|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=22525)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |gt10|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=gt6et12)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax56u|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=24353)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
@@ -152,15 +153,15 @@ sudo apt-get -y install build-essential asciidoc binutils bison bzip2 gawk gette
 
 	`git checkout 102 && make xt12`
 
+	`git checkout 102 && make rt-ax88u_pro`
+
 	`make rt-ax82u_v2`
 
 	`make tuf-ax3000_v2`
 
 	`git checkout 22525 && make tuf-ax5400_v2`
 
-	`git checkout 102 && make rt-ax88u_pro`
-
-	`git checkout 22525 && make gt10`
+	`git checkout gt6et12 && make gt10`
 
 	`git checkout rtax3000n && make rt-ax3000n`
 
