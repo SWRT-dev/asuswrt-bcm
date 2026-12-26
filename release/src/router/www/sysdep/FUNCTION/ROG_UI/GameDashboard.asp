@@ -1,4 +1,4 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
 <html xmlns:v>
 <head>
@@ -26,7 +26,6 @@
 <script language="JavaScript" type="text/javascript" src="/js/html5kellycolorpicker.min.js"></script>
 <script type="text/javascript" src="/switcherplugin/jquery.iphone-switch.js"></script>
 <script language="JavaScript" type="text/javascript" src="/js/httpApi.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/asus_eula.js"></script>
 <script type="text/javascript" src="/md5.js"></script>
 <style>
 .traffic_bar{
@@ -307,8 +306,6 @@ else if(odmpid == 'GT6'){
 }
 var label_mac = <% get_label_mac(); %>;
 var CNSku = in_territory_code("CN");
-var modelname = "<% nvram_get("modelname"); %>";
-var swrtuu = "<% nvram_get("swrt_uu"); %>";
 
 for(i=0;i<30;i++){
 	var temp = [];
@@ -372,7 +369,7 @@ function initial(){
 	if($("#aura_field").css("display") == "none")
 		$('#pingMap').height('430px');
 
-	if(uu_support && (based_modelid == 'GT-AC5300' || based_modelid == 'RT-AX89U')){
+	if(uu_support && based_modelid == 'GT-AC5300'){
 		$('#uu_field').show();
 	}
 
@@ -481,10 +478,6 @@ function initial(){
 	$(".boost-function").hover(function(){
 		$("#boostKey_desc").html(boostKey[this.id].desc)
 	})
-
-	if(!ASUS_EULA.status("tm")){
-		ASUS_EULA.config(tm_agree, tm_disagree);
-	}
 
 	httpApi.nvramGetAsync({
 		data: ["ping_target"],
@@ -1002,9 +995,11 @@ function handleBoostKey(obj){
 		return false;
 	}
 
-	var tm_status = httpApi.nvramGet(["TM_EULA", "TM_EULA_time"], true);
-	if(_id == 'boost_qos' && (tm_status.TM_EULA == "0" || tm_status.TM_EULA_time == "")){
-		ASUS_EULA.check("tm");
+	if(_id == 'boost_qos' && (policy_status.TM == "0" || policy_status.TM_time == "")){
+		const policyModal = new PolicyModalComponent({
+            policy: "TM"
+        });
+        policyModal.show();
 		return false;
 	}
 
@@ -1103,18 +1098,7 @@ function hideEventTriggerDesc(){
 }
 function uuRegister(mac){
 	var _mac = mac.toLowerCase();
-	if(swrtuu == "1")
-		window.open('https://router.uu.163.com/asus/pc.html#/acce?gwSn=' + _mac + '&type=asuswrt-merlin', '_blank');
-	else
-		window.open('https://router.uu.163.com/asus/pc.html#/acce?gwSn=' + _mac + '&type=asuswrt', '_blank');
-}
-function applyRule() {
-	var postdata = {};
-	postdata["uu_enable"] = document.form.uu_enable.value;
-	postdata["action_mode"] = "apply";
-	postdata["rc_service"] = "restart_uuacc;";
-	httpApi.nvramSet(postdata);
-	showLoading(5);
+	window.open('https://router.uu.163.com/asus/pc.html#/acce?gwSn=' + _mac + '&type=asuswrt', '_blank');
 }
 </script>
 </head>
@@ -1135,7 +1119,6 @@ function applyRule() {
 <input type="hidden" name="firmver" value="<% nvram_get("firmver"); %>">
 <input type="hidden" name="aurargb_val" value="<% nvram_get("aurargb_val"); %>">
 <input type="hidden" name="TM_EULA" value="<% nvram_get("TM_EULA"); %>">
-<input type="hidden" name="uu_enable" value="<% nvram_get("uu_enable"); %>">
 
 <table class="content" align="center" cellpadding="0" cellspacing="0" >
 
@@ -1441,28 +1424,15 @@ function applyRule() {
 										</div>
 									</div>
 										<div id="uu_field" style="width:345px;height:425px;margin:-428px 0 0 390px;position: relative;display:none;">
-										<div style="font-size: 26px;color:#BFBFBF;margin-left:12px;">网易UU加速器</div>
+										<div style="font-size: 26px;color:#BFBFBF;margin-left:12px;"><#UU_Accelerator#></div>
 										<div style="margin: 24px 0 36px 18px;">
-											<img src="/images/uu_accelerator.png" alt="">
+											<img src="/images/UU_Logo_RGB.png" alt="">
 										</div>
 										<div style="font-size:16px;margin: 0 6px;"><#UU_Accelerator_desc#></div>
 										<div style="margin:6px;">
 											<a href="https://uu.163.com/router/" target="_blank" style="color:#4A90E2;text-decoration: underline">FAQ</a>
 										</div>
-										<div style="width:0px;height: 25px;margin: 0 135px;" id="radio_uu_enable"></div>
-										<script type="text/javascript">
-											$('#radio_uu_enable').iphoneSwitch('<% nvram_get("uu_enable"); %>',
-												function(){
-													document.form.uu_enable.value = 1;
-													applyRule();
-												},
-												function(){
-													document.form.uu_enable.value = 0;
-													applyRule();
-												}
-											);
-										</script>
-										<div class="content-action-container" onclick="uuRegister(label_mac);" style="margin-top:10px;">
+										<div class="content-action-container" onclick="uuRegister(label_mac);" style="margin-top:36px;">
 											<div class="button-container button-container-sm" style="margin: 0 auto;">
 												<div class="button-icon icon-go"></div>
 												<div class="button-text"><#btn_go#></div>

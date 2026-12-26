@@ -22,6 +22,7 @@
 <script type="text/javascript" src="/js/httpApi.js"></script>
 <script>
 var fb_state = httpApi.nvramGet(["fb_state"], true).fb_state;
+var fb_gen_tarball = httpApi.nvramGet(["fb_gen_tarball"], true).fb_gen_tarball;
 var dblog_enable = httpApi.nvramGet(["dblog_enable"], true).dblog_enable;
 var dblog_service = httpApi.nvramGet(["dblog_service"], true).dblog_service;
 
@@ -57,10 +58,6 @@ function check_info(){
 			document.getElementById("fb_success_router_0").style.display = "";
 			document.getElementById("fb_success_router_1").style.display = "";
 		}
-
-		if(dhdlog_support && dblog_enable=="1" && (dblog_service & DHD_Service)){	//dhd
-				setTimeout("rebootnow();", 5000);
-		}
 	} 	
 
 	if(dsl_support && fb_state == "2"){
@@ -72,6 +69,18 @@ function check_info(){
 		document.getElementById("fb_fail_router").style.display = "";
 		document.getElementById("fb_fail_textarea").style.display = "";
 		show_dbg_files(fb_split_files, "rt");
+	}
+	else{
+		if(fb_gen_tarball == 1){
+			if(dsl_support){
+				document.getElementById("fb_fail_dsl").style.display = "";
+				show_dbg_files(fb_split_files, "dsl");
+			}
+			else{
+				document.getElementById("fb_gen_tarball_id").style.display = "";
+				show_dbg_files(fb_split_files, "gen_rt");
+			}
+		}
 	}
 }
 
@@ -103,7 +112,7 @@ function show_dbg_files(seg, type){
 				break;
 		}
 	}
-	else{
+	else if(type == "rt"){
 
 		switch(seg){
 
@@ -127,6 +136,60 @@ function show_dbg_files(seg, type){
 				break;
 			default:
 				document.getElementById("dbg_rt_file").style.display = "";
+				break;
+		}
+	}
+	else if(type == "gen_dsl"){
+
+		switch(seg){
+
+			case 1:
+				document.getElementById("dbg_gen_dsl_file").style.display = "";
+				break;
+			case 2:
+				document.getElementById("dbg_gen_dsl_seg_a").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_b").style.display = "";
+				break;
+			case 3:
+				document.getElementById("dbg_gen_dsl_seg_a").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_b").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_c").style.display = "";
+				break;
+			case 4:
+				document.getElementById("dbg_gen_dsl_seg_a").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_b").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_c").style.display = "";
+				document.getElementById("dbg_gen_dsl_seg_d").style.display = "";
+				break;
+			default:
+				document.getElementById("dbg_gen_dsl_file").style.display = "";
+				break;
+		}
+	}
+	else if(type == "gen_rt"){
+
+		switch(seg){
+
+			case 1:
+				document.getElementById("dbg_gen_rt_file").style.display = "";
+				break;
+			case 2:
+				document.getElementById("dbg_gen_rt_seg_a").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_b").style.display = "";
+				break;
+			case 3:
+				document.getElementById("dbg_gen_rt_seg_a").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_b").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_c").style.display = "";
+				break;
+			case 4:
+				document.getElementById("dbg_gen_rt_seg_a").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_b").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_c").style.display = "";
+				document.getElementById("dbg_gen_rt_seg_d").style.display = "";
+				break;
+			default:
+				document.getElementById("dbg_gen_rt_file").style.display = "";
 				break;
 		}
 	}
@@ -156,7 +219,6 @@ function get_debug_log_info(){
 function redirect(){
 	if(fb_state == "2")
 		httpApi.nvramSet({"action_mode": "apply", "fb_state" : "1"});
-
 	document.location.href = "Advanced_Feedback.asp";
 }
 
@@ -295,6 +357,36 @@ function get_split_feedback(seg){
 	<br>
 </div>
 
+<div id="fb_gen_tarball_dsl_id" style="display:none;" class="feedback_info_1">
+	<br>
+	You can send an email directly to : ( <a href="mailto:broadband_feedback@asus.com?Subject=<%nvram_get("productid");%>" target="_top" style="color:#FFCC00;">broadband_feedback@asus.com </a>) <!--Untranslated-->
+	<br>
+	<#feedback_fail3#> :
+	<br>
+	<ul>
+		<li id="dbg_gen_dsl_file" style="display:none;"><span onClick="get_split_feedback(1);" style="text-decoration: underline; color:#FFCC00; cursor:pointer;"><#feedback_debug_file#></span></li>
+		<li id="dbg_gen_dsl_seg_a" style="display:none;"><span onClick="get_split_feedback('a');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_a</span></li>
+		<li id="dbg_gen_dsl_seg_b" style="display:none;"><span onClick="get_split_feedback('b');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_b</span></li>
+		<li id="dbg_gen_dsl_seg_c" style="display:none;"><span onClick="get_split_feedback('c');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_c</span></li>
+		<li id="dbg_gen_dsl_seg_d" style="display:none;"><span onClick="get_split_feedback('d');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_d</span></li>
+	</ul>
+</div>
+
+<div id="fb_gen_tarball_id" style="display:none;" class="feedback_info_1">
+	<br>
+	You can send an email directly to : ( <a href="mailto:router_feedback@asus.com?Subject=<%nvram_get("productid");%>" target="_top" style="color:#FFCC00;">router_feedback@asus.com </a>) <!--Untranslated-->
+	<br>
+	<#feedback_fail3#> :
+	<br>
+	<ul>
+		<li id="dbg_gen_rt_file" style="display:none;"><span onClick="get_split_feedback(1);" style="text-decoration: underline; color:#FFCC00; cursor:pointer;"><#feedback_debug_file#></span></li>
+		<li id="dbg_gen_rt_seg_a" style="display:none;"><span onClick="get_split_feedback('a');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_a</span></li>
+		<li id="dbg_gen_rt_seg_b" style="display:none;"><span onClick="get_split_feedback('b');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_b</span></li>
+		<li id="dbg_gen_rt_seg_c" style="display:none;"><span onClick="get_split_feedback('c');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_c</span></li>
+		<li id="dbg_gen_rt_seg_d" style="display:none;"><span onClick="get_split_feedback('d');" style="text-decoration: underline; color:#FFCC00; cursor:pointer;">get_split_feedback_d</span></li>
+	</ul>
+</div>
+
 <div id="fb_success_dsl_1" style="display:none;">
 	<br>
 	<div class="feedback_info_1">We are working hard to improve the firmware of <#Web_Title2#> and your feedback is very important to us. We will use your feedbacks and comments to strive to improve your ASUS experience.</div>
@@ -333,25 +425,7 @@ function get_split_feedback(seg){
 </td>
 </form>
 <script>
-	function rebootnow(){
-		var win_time = window.setTimeout(function() {}, 0);
-        while (win_time--)
-			window.clearTimeout(win_time);
-		var win_inter = window.setInterval(function() {}, 0);
-		while (win_inter--)
-			window.clearInterval(win_inter);
-		var iframe_len = frames.length;
-		for(var i = 0; i < iframe_len; i += 1) {
-			var ifr_time = frames[i].window.setTimeout(function() {}, 0);
-			while (ifr_time--)
-			frames[i].window.clearTimeout(ifr_time);
-			var ifr_inter = frames[i].window.setInterval(function() {}, 0);
-			while (ifr_inter--)
-			frames[i].window.clearInterval(ifr_inter);
-		}
 
-		document.rebootForm.submit();
-	}
 </script>
 </tr>
 </table>

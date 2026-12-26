@@ -1964,14 +1964,19 @@ define RouterOptions
 	if [ "$(ASD)" = "y" ]; then \
 		sed -i "/RTCONFIG_ASD/d" $(1); \
 		echo "RTCONFIG_ASD=y" >>$(1); \
+		echo "# RTCONFIG_ASD_2_1 is not set" >>$(1); \
 		sed -i "/RTCONFIG_LIBASC/d" $(1); \
 		echo "RTCONFIG_LIBASC=y" >>$(1); \
+	fi;
+	if [ "$(ASD21)" = "y" ]; then \
+		sed -i "/RTCONFIG_ASD_2_1/d" $(1); \
+		echo "RTCONFIG_ASD_2_1=y" >>$(1); \
 	fi;
 	if [ "$(MXL371X)" = "y" ]; then \
 		sed -i "/RTCONFIG_MXL371X/d" $(1); \
 		echo "RTCONFIG_MXL371X=y" >>$(1); \
-                sed -i "/RTCONFIG_MOCA/d" $(1); \
-                echo "RTCONFIG_MOCA=y" >>$(1); \
+		sed -i "/RTCONFIG_MOCA/d" $(1); \
+		echo "RTCONFIG_MOCA=y" >>$(1); \
 	fi;
 	if [ "$(RSYSLOGD)" = "y" ]; then \
 		sed -i "/RTCONFIG_RSYSLOGD/d" $(1); \
@@ -3501,7 +3506,7 @@ define RouterOptions
 		sed -i "/RTCONFIG_VPN_FUSION_SUPPORT_INTERFACE/d" $(1); \
 		echo "RTCONFIG_VPN_FUSION_SUPPORT_INTERFACE=y" >>$(1); \
 	fi;
-	if [ "$(TPVPN)" = "y" ]; then \
+	if [ "$(TPVPN)" != "" ]; then \
 		sed -i "/RTCONFIG_TPVPN/d" $(1); \
 		echo "RTCONFIG_TPVPN=y" >>$(1); \
 		if [ "$(findstring hma, $(TPVPN))" = "hma" ]; then \
@@ -3511,6 +3516,10 @@ define RouterOptions
 		if [ "$(findstring nordvpn, $(TPVPN))" = "nordvpn" ]; then \
 			sed -i "/RTCONFIG_NORDVPN/d" $(1); \
 			echo "RTCONFIG_NORDVPN=y" >>$(1); \
+		fi; \
+		if [ "$(findstring surfshark, $(TPVPN))" = "surfshark" ]; then \
+			sed -i "/RTCONFIG_SURFSHARK/d" $(1); \
+			echo "RTCONFIG_SURFSHARK=y" >>$(1); \
 		fi; \
 	fi;
 	if [ "$(MTK_8021X3000)" = "y" ]; then \

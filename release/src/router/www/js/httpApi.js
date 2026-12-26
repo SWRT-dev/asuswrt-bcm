@@ -474,7 +474,7 @@ var httpApi ={
 		var sim_state = parseInt(wanInfo.usb_modem_act_sim);
 		var iptvSupport = (
 					tcode.search("TW") == -1 && tcode.search("US") == -1 &&
-					tcode.search("U2") == -1 && tcode.search("CA") &&
+					tcode.search("U2") == -1 && tcode.search("U3") == -1 && tcode.search("CA") == -1 &&
 					tcode.search("CN") == -1 && tcode.search("CT") == -1 &&
 					tcode.search("GD") == -1 && tcode.search("TC") == -1
 				);
@@ -920,6 +920,113 @@ var httpApi ={
 		});
 	},
 
+	"newEula": {
+		"set": (enable, callback) => {
+			$.ajax({
+				url: '/set_ASUS_NEW_EULA.cgi',
+				data: {
+					"ASUS_NEW_EULA": enable
+				},
+				dataType: 'json',
+				success: callback
+			});
+		},
+		"get": () => {
+			return new Promise((resolve, reject) => {
+				const res = httpApi.nvramGet(["ASUS_NEW_EULA", "ASUS_NEW_EULA_time"], true)
+				resolve(res);
+			});
+		}
+	},
+
+	"privateEula": {
+		"set": function(enable, callback){
+			$.ajax({
+				url: '/set_ASUS_privacy_policy.cgi',
+				data: {
+					"ASUS_privacy_policy": enable
+				},
+				dataType: 'json',
+				success: callback
+			});
+		},
+
+		"get": function(feature){
+			return new Promise((resolve, reject) =>{
+				if (feature == undefined || feature == "") feature = "ASUS_privacy_policy";
+
+				let retData = {
+					ASUS_PP: 0,
+					ASUS_PP_time: ""
+				};
+
+				$.ajax({
+					url: '/get_ASUS_privacy_policy.cgi',
+					dataType: 'json',
+					async: false,
+					success: function (resp) {
+						var ASUS_privacy_policy = resp.ASUS_privacy_policy;
+						var ASUS_privacy_policy_time = resp.ASUS_privacy_policy_time;
+
+						if (feature == "SIGNED") {
+							var securityUpdate = httpApi.securityUpdate.get()
+							var audoUpgrade = httpApi.nvramGet(["webs_update_enable"]).webs_update_enable == "1";
+
+							if (ASUS_privacy_policy == "0" && ASUS_privacy_policy_time != "") {
+								retData.ASUS_PP = "1";
+								retData.ASUS_PP_time = "";
+							} else if (
+								ASUS_privacy_policy_time == "" ||
+								ASUS_privacy_policy_time == undefined
+							) {
+								retData.ASUS_PP = "0";
+								retData.ASUS_PP_time = "";
+							} else if (
+								(ASUS_privacy_policy > "1" && resp.AHS > ASUS_privacy_policy && securityUpdate) ||
+								(ASUS_privacy_policy > "1" && resp.ASD > ASUS_privacy_policy && securityUpdate) ||
+								(ASUS_privacy_policy > "1" && resp.AUTOUPGRADE > ASUS_privacy_policy && audoUpgrade)
+							) {
+								retData.ASUS_PP = "0";
+								retData.ASUS_PP_time = ASUS_privacy_policy_time;
+							} else {
+								retData.ASUS_PP = "1";
+								retData.ASUS_PP_time = ASUS_privacy_policy_time;
+							}
+						} else {
+							retData.ASUS_PP = ASUS_privacy_policy;
+							retData.ASUS_PP_time = ASUS_privacy_policy_time;
+						}
+					}
+				});
+
+				resolve(retData);
+			});
+		}
+	},
+
+	"securityUpdate": {
+		"set": function(enable, callback){
+			$.ajax({
+				url: '/set_security_update.cgi?' + 'security_update=' + enable,
+				success: callback
+			});
+		},
+
+		"get": function(){
+			var retData;
+			$.ajax({
+				url: '/get_security_update.cgi',
+				dataType: 'json',
+				async: false,
+				success: function(resp){
+					retData = resp.security_update;
+				}
+			});
+
+			return retData;
+		}
+	},
+
 	"unregisterAsusDDNS": function(callback){
 		$.ajax({
 			url: '/unreg_ASUSDDNS.cgi',
@@ -964,14 +1071,14 @@ var httpApi ={
 				"boost_led": {
 					"title": "<#BoostKey_LED#>",
 					"value": 0,
-					"text": "<#BoostKey_LED#>",
-					"desc": "<#BoostKey_LED_desc#>"
+					"text": `<#BoostKey_LED#>`,
+					"desc": `<#BoostKey_LED_desc#>`
 				},
 				"boost_aura": {
 					"title": "<#BoostKey_Aura_RGB#>",
 					"value": 2,
-					"text": "<#BoostKey_Aura_RGB#>",
-					"desc": "<#BoostKey_Aura_RGB_desc#>"
+					"text": `<#BoostKey_Aura_RGB#>`,
+					"desc": `<#BoostKey_Aura_RGB_desc#>`
 				},
 				"boost_dfs": {
 					"title": "<#BoostKey_DFS#>",
@@ -982,8 +1089,8 @@ var httpApi ={
 				"boost_qos": {
 					"title": "<#BoostKey_Boost#>",
 					"value": 3,
-					"text": "<#BoostKey_enable#>",
-					"desc": "<#BoostKey_Boost_desc#>"
+					"text": `<#BoostKey_enable#>`,
+					"desc": `<#BoostKey_Boost_desc#>`
 				}
 		};
 
@@ -1565,16 +1672,18 @@ var httpApi ={
 									data["special_port_name"] = (data.is_on == "1") ? "USB Modem" : max_rate_data.text;
 								}
 								else{
-									var max_rate_value = parseInt(max_rate_data.value);
-									data["special_port_name"] = max_rate_data.text.replace(" Gbps", "");
-									if(max_rate_value == 10000){
-										if(data["cap_support"]["SFPP"] == true)
-											data["special_port_name"] = data["special_port_name"] + "G SFP+";
+									const max_rate_value = parseInt(max_rate_data.value);
+									if(max_rate_value > 1000){
+										data["special_port_name"] = max_rate_data.text.replace(" Gbps", "");
+										if(max_rate_value == 10000){
+											if(data["cap_support"]["SFPP"] == true)
+												data["special_port_name"] = data["special_port_name"] + "G SFP+";
+											else
+												data["special_port_name"] = data["special_port_name"] + "G baseT";
+										}
 										else
-											data["special_port_name"] = data["special_port_name"] + "G baseT";
+											data["special_port_name"] = data["special_port_name"] + "G";
 									}
-									else
-										data["special_port_name"] = data["special_port_name"] + "G";
 								}
 							}
 						}

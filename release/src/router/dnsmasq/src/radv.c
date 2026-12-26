@@ -1,4 +1,4 @@
-/* dnsmasq is Copyright (c) 2000-2022 Simon Kelley
+/* dnsmasq is Copyright (c) 2000-2024 Simon Kelley
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -25,9 +25,6 @@
 #ifdef HAVE_DHCP6
 
 #include <netinet/icmp6.h>
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-#include <bcmnvram.h>
-#endif
 
 struct ra_param {
   time_t now;
@@ -70,10 +67,6 @@ static unsigned int calc_prio(struct ra_interface *ra);
 static struct ra_interface *find_iface_param(char *iface);
 
 static int hop_limit;
-
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-static int bootup = 1;
-#endif
 
 void ra_init(time_t now)
 {
@@ -193,7 +186,8 @@ void icmp6_packet(time_t now)
     return;
   
   for (tmp = daemon->dhcp_except; tmp; tmp = tmp->next)
-    if (tmp->name && wildcard_match(tmp->name, interface))
+    if (tmp->name && (tmp->flags & INAME_6) &&
+	wildcard_match(tmp->name, interface))
       return;
  
   if (packet[1] != 0)
@@ -274,11 +268,7 @@ static void send_ra_alias(time_t now, int iface, char *iface_name, struct in6_ad
 #ifdef HAVE_LINUX_NETWORK
   FILE *f;
 #endif
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-  static char addr6[INET6_ADDRSTRLEN];
-  int resend = 0;
-RESEND:
-#endif
+  
   parm.ind = iface;
   parm.managed = 0;
   parm.other = 0;
@@ -286,11 +276,7 @@ RESEND:
   parm.adv_router = 0;
   parm.if_name = iface_name;
   parm.first = 1;
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-  parm.now = option_bool(OPT_RDNSS_WAR) && resend ? now + 1 : now;
-#else
   parm.now = now;
-#endif
   parm.glob_pref_time = parm.link_pref_time = parm.ula_pref_time = 0;
   parm.adv_interval = calc_interval(ra_param);
   parm.prio = calc_prio(ra_param);
@@ -304,11 +290,7 @@ RESEND:
   ra->code = 0;
   ra->hop_limit = hop_limit;
   ra->flags = parm.prio;
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-  ra->lifetime = (option_bool(OPT_RDNSS_WAR) && bootup && !nvram_match("ipv6_dns", "") && nvram_match("ipv6_dns1_x", "")) ? 0 : htons(calc_lifetime(ra_param));
-#else
   ra->lifetime = htons(calc_lifetime(ra_param));
-#endif
   ra->reachable_time = 0;
   ra->retrans_time = 0;
 
@@ -503,77 +485,26 @@ RESEND:
 	      put_opt6_char(ICMP6_OPT_RDNSS);
 	      put_opt6_char((len/8) + 1);
 	      put_opt6_short(0);
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-	      put_opt6_long((option_bool(OPT_RDNSS_WAR) && bootup && !nvram_match("ipv6_dns", "") && nvram_match("ipv6_dns1_x", "")) ? 0 : min_pref_time);
-#else
 	      put_opt6_long(min_pref_time);
-#endif
 	 
 	      for (a = (struct in6_addr *)opt_cfg->val, i = 0; i <  opt_cfg->len; i += IN6ADDRSZ, a++)
 		if (IN6_IS_ADDR_UNSPECIFIED(a))
 		  {
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
 		    if (parm.glob_pref_time != 0)
-		    {
-		      if (option_bool(OPT_RDNSS_WAR) && bootup && (inet_pton(AF_INET6, nvram_safe_get("ipv6_dns"), &addr) > 0))
-		      {
-		        bootup--;
-			if (!bootup)
-			{
-			  nvram_set("ipv6_dns", "");
-			  resend = 1;
-			}
-			put_opt6(&addr, IN6ADDRSZ);
-		      }
-		      else
-		      {
-		        if (option_bool(OPT_RDNSS_WAR))
-			{
-			  bootup = 0;
-			  memset(&addr, 0, sizeof(addr));
-			  inet_pton(AF_INET6, nvram_safe_get("ipv6_dns"), &addr);
-			  if (memcmp(&parm.link_global, &addr, sizeof(addr)))
-			  {
-			    addr6[0] = '\0';
-			    inet_ntop(AF_INET6, &parm.link_global, addr6, sizeof(addr6));
-		            nvram_set("ipv6_dns", addr6);
-		            nvram_commit();
-			  }
-			}
-			put_opt6(&parm.link_global, IN6ADDRSZ);
-		      }
-		    }
-#else
-		    put_opt6(&parm.link_global, IN6ADDRSZ);
-#endif
+		      put_opt6(&parm.link_global, IN6ADDRSZ);
 		  }
 		else if (IN6_IS_ADDR_ULA_ZERO(a))
 		  {
 		    if (parm.ula_pref_time != 0)
-		    {
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-		      if (option_bool(OPT_RDNSS_WAR)) bootup = 0;
-#endif
-		      put_opt6(&parm.ula, IN6ADDRSZ);
-		    }
+		    put_opt6(&parm.ula, IN6ADDRSZ);
 		  }
 		else if (IN6_IS_ADDR_LINK_LOCAL_ZERO(a))
 		  {
 		    if (parm.link_pref_time != 0)
-		    {
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-		      if (option_bool(OPT_RDNSS_WAR)) bootup = 0;
-#endif
 		      put_opt6(&parm.link_local, IN6ADDRSZ);
-		    }
 		  }
 		else
-		  {
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-		    if (option_bool(OPT_RDNSS_WAR)) bootup = 0;
-#endif
-		    put_opt6(a, IN6ADDRSZ);
-		  }
+		  put_opt6(a, IN6ADDRSZ);
 	    }
 	}
       
@@ -643,14 +574,6 @@ RESEND:
 			   save_counter(-1), 0, (struct sockaddr *)&addr, 
 			   sizeof(addr))));
   
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-  if (option_bool(OPT_RDNSS_WAR) && resend)
-  {
-    resend = 0;
-    sleep(1);
-    goto RESEND;
-  }
-#endif
 }
 
 static void send_ra(time_t now, int iface, char *iface_name, struct in6_addr *dest)
@@ -825,13 +748,8 @@ static int add_prefixes(struct in6_addr *local,  int prefix,
 		    opt->flags |= 0x40;
 		  if (adv_router)
 		    opt->flags |= 0x20;
-#if defined(RTAX82_XD6) || defined(XD6_V2) || defined(ET12)
-		  opt->valid_lifetime = (option_bool(OPT_RDNSS_WAR) && bootup && !nvram_match("ipv6_dns", "") && nvram_match("ipv6_dns1_x", "")) ? htonl(0) : htonl(valid);
-		  opt->preferred_lifetime = (option_bool(OPT_RDNSS_WAR) && bootup && !nvram_match("ipv6_dns", "") && nvram_match("ipv6_dns1_x", "")) ? htonl(0) : htonl(preferred);
-#else
 		  opt->valid_lifetime = htonl(valid);
 		  opt->preferred_lifetime = htonl(preferred);
-#endif
 		  opt->reserved = 0; 
 		  opt->prefix = *local;
 		  
@@ -918,7 +836,8 @@ time_t periodic_ra(time_t now)
 	{
 	  struct iname *tmp;
 	  for (tmp = daemon->dhcp_except; tmp; tmp = tmp->next)
-	    if (tmp->name && wildcard_match(tmp->name, param.name))
+	    if (tmp->name && (tmp->flags & INAME_6) &&
+		wildcard_match(tmp->name, param.name))
 	      break;
 	  if (!tmp)
             {
@@ -1017,7 +936,8 @@ static int iface_search(struct in6_addr *local,  int prefix,
     return 1;
 
   for (tmp = daemon->dhcp_except; tmp; tmp = tmp->next)
-    if (tmp->name && wildcard_match(tmp->name, param->name))
+    if (tmp->name && (tmp->flags & INAME_6) &&
+	wildcard_match(tmp->name, param->name))
       return 1;
 
   for (context = daemon->dhcp6; context; context = context->next)

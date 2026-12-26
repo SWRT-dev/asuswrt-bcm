@@ -76,7 +76,7 @@ hook = httpApi.hookGet('wl_cap_2g', true);
 	for(let i=0; i< wl_info.wl_if_total; i++){
 		let shift = i;
 		
-		if(based_modelid == 'GT10'){		// wireless介面順序變換調整
+		if(based_modelid == 'GT10' || based_modelid == 'RT-AX9000'){		// wireless介面順序變換調整
 			shift = (i + 2) % 3;		// wireless unit ['2', '0', '1']			
 		}
 		
@@ -687,7 +687,7 @@ function applyRule(){
 			continue;
 		}
 
-		if(based_modelid == 'GT10'){		// wireless介面順序變換調整
+		if(based_modelid == 'GT10' || based_modelid == 'RT-AX9000'){		// wireless介面順序變換調整
 			shift = (i + 2) % 3;		// wireless unit ['2', '0', '1']			
 		}
 		/*

@@ -3,7 +3,8 @@ var qisPostData = {};
 var opModeObj = {
 	"sw_mode": "",
 	"wlc_psta": "",
-	"wlc_dpsta": ""
+	"wlc_dpsta": "",
+	"wlc_band": ""
 }
 
 var generalObj = {
@@ -95,6 +96,13 @@ var lanObj = {
 		"lan_dnsenable_x": ""
 	},
 
+	"changeSubnet": {
+		"lan_ipaddr": "",
+		"lan_ipaddr_rt": "",
+		"dhcp_start": "",
+		"dhcp_end": ""
+	},
+
 	"staticIp": {
 		"lan_ipaddr": "",
 		"lan_gateway": "",
@@ -154,6 +162,16 @@ var wlcObj = {
 	"wlc_key": "",
 	"wlc_ap_mac": ""
 }
+
+var wispObj = {
+	"sw_mode": "1",
+	"wlc_psta": "0",
+	"wlc_dpsta": "0",
+	"wans_dualwan": "wan none",
+	"wan_unit": "0",
+	"wan_hwaddr_x": ""
+}
+
 var wlcMultiObj = {
 	"wlc0" : {
 		"wlc0_band": "",
@@ -274,6 +292,7 @@ var systemVariable = {
 	"maxPasswordLen": 32,
 	"originWansExtwan": "",
 	"originWansDualwan": "",
+	"originWansMode": "",
 	"manualWanSetup": false,
 	"wanDnsenable": "",
 	"detwanResult": {
@@ -344,7 +363,8 @@ var systemVariable = {
 		"profile_maximum" : false,
 		"profile_maximum_type" : "",
 		"is_dut_self" : false
-	}
+	},
+	"cfg_ready_check" : 0
 }
 
 var aimeshObj = {

@@ -46,6 +46,7 @@
 #include "iboxcom.h"
 #include <shared.h>
 #include <asm/byteorder.h>
+#include <json.h>
 
 char pdubuf_res[INFO_PDU_LENGTH];
 extern int getStorageStatus(STORAGE_INFO_T *st);
@@ -109,6 +110,9 @@ extern char netmask_g[];
 extern char productid_g[];
 extern char firmver_g[];
 extern char mac[];
+extern char last_client_ip[64];
+extern int last_opcode;
+extern time_t last_timestamp;
 
 int
 get_ftype(char *type)	/* get disk type */
@@ -150,11 +154,13 @@ char *get_lan_netmask()
 	return inet_ntoa(((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr);
 }
 
-char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
+
+char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port, char *client_ip)
 {
     unsigned int realOPCode;
     IBOX_COMM_PKT_HDR	*phdr;
     IBOX_COMM_PKT_HDR_EX *phdr_ex;
+    IBOX_COMM_PKT_HDR_EX_JSON *phdr_ex_json;
     IBOX_COMM_PKT_RES_EX *phdr_res;
     PKT_GET_INFO *ginfo;
 
@@ -182,6 +188,20 @@ char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
     phdr_res = (IBOX_COMM_PKT_RES_EX *)pdubuf_res;
     
     realOPCode = __constant_cpu_to_le16(phdr->OpCode); //translate endian
+
+	if(!strcmp(client_ip, nvram_safe_get("lan_ipaddr"))){
+		//do not update
+	}
+	else if(last_opcode == realOPCode && (uptime() - last_timestamp) < 2 && !strcmp(last_client_ip, client_ip)){
+		//printf("same request, wait 2 second(%s: %lu %d)\n", client_ip, last_timestamp, realOPCode);
+		return NULL;
+	}
+	else{
+		/* update last info */
+		last_opcode	= realOPCode;
+		last_timestamp = uptime();
+		strlcpy(last_client_ip, client_ip, sizeof(last_client_ip));
+	}
 
     if (phdr->ServiceID==NET_SERVICE_ID_IBOX_INFO &&
 	phdr->PacketType==NET_PACKET_TYPE_CMD)
@@ -252,15 +272,15 @@ char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
 			if (strlen(nvram_safe_get("u2ec_mfg")) && strlen(nvram_safe_get("u2ec_device")))
 			{
 				if (strstr(nvram_safe_get("u2ec_device"), nvram_safe_get("u2ec_mfg")))
-					sprintf(ginfo->PrinterInfo, "%s", nvram_safe_get("u2ec_device"));
+					snprintf(ginfo->PrinterInfo, sizeof(ginfo->PrinterInfo), "%s", nvram_safe_get("u2ec_device"));
 				else
-					sprintf(ginfo->PrinterInfo, "%s %s", nvram_safe_get("u2ec_mfg"), nvram_safe_get("u2ec_device"));
+					snprintf(ginfo->PrinterInfo, sizeof(ginfo->PrinterInfo), "%s %s", nvram_safe_get("u2ec_mfg"), nvram_safe_get("u2ec_device"));
 			}
 #endif
 		     get_discovery_ssid(ssid_g, sizeof(ssid_g));
-		     strcpy(ginfo->NetMask, get_lan_netmask());
-		     strcpy(ginfo->ProductID, productid_g);	// disable for tmp
-		     strcpy(ginfo->FirmwareVersion, firmver_g);	// disable for tmp
+		     strlcpy(ginfo->NetMask, get_lan_netmask(), sizeof(ginfo->NetMask));
+		     strlcpy(ginfo->ProductID, productid_g, sizeof(ginfo->ProductID));	// disable for tmp
+		     strlcpy(ginfo->FirmwareVersion, firmver_g, sizeof(ginfo->FirmwareVersion));	// disable for tmp
 		     memcpy(ginfo->MacAddress, mac, 6);
 		     ginfo->sw_mode = get_sw_mode();
 #ifdef WCLIENT
@@ -275,22 +295,27 @@ char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
 	//printf("get storage status(1)\n");	// tmp test
 		     getStorageStatus(st);
 //#endif /* #ifdef WL700G */
- 		     /* Disable  WSC functions for MFG test*/
-		     nvram_set("asus_mfg", "1");
-/*
-		     nvram_set("wsc_config_state", "1");
-		     system("killall wsccmd");
-		     system("killall wsc");
-		     system("killall upnp");
-		     system("killall ntp");
-	 	     system("killall ntpclient");
-		     system("killall lld2d");
-*/
 		     sendInfo(sockfd, pdubuf_res, send_port);
 		     return pdubuf_res;
 
 		case NET_CMD_ID_GETINFO:
+		{
 			 //_dprintf("NET CMD GETINFO\n");
+			 char json_buf[500] = {0};
+			 struct json_object *jobj = NULL;
+
+			 phdr_ex_json = (IBOX_COMM_PKT_HDR_EX_JSON *)pdubuf;
+
+			 strlcpy(json_buf, phdr_ex_json->JSON, sizeof(json_buf));
+
+			 jobj = json_tokener_parse(json_buf);
+
+			 if(!is_error(jobj) && json_object_get_type(jobj) == json_type_object)
+			{
+				//reserved
+				json_object_put(jobj);
+			}
+
 		     ginfo=(PKT_GET_INFO *)(pdubuf_res+sizeof(IBOX_COMM_PKT_RES));
 		     memset(ginfo, 0, sizeof(*ginfo));
 #if 0
@@ -303,16 +328,16 @@ char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
 			if (strlen(nvram_safe_get("u2ec_mfg")) && strlen(nvram_safe_get("u2ec_device")))
 			{
 				if (strstr(nvram_safe_get("u2ec_device"), nvram_safe_get("u2ec_mfg")))
-					sprintf(ginfo->PrinterInfo, "%s", nvram_safe_get("u2ec_device"));
+					snprintf(ginfo->PrinterInfo, sizeof(ginfo->PrinterInfo), "%s", nvram_safe_get("u2ec_device"));
 				else
-					sprintf(ginfo->PrinterInfo, "%s %s", nvram_safe_get("u2ec_mfg"), nvram_safe_get("u2ec_device"));
+					snprintf(ginfo->PrinterInfo, sizeof(ginfo->PrinterInfo), "%s %s", nvram_safe_get("u2ec_mfg"), nvram_safe_get("u2ec_device"));
 			}
 #endif
 		     get_discovery_ssid(ssid_g, sizeof(ssid_g));
-   		     strcpy(ginfo->SSID, ssid_g);
-		     strcpy(ginfo->NetMask, get_lan_netmask());
-		     strcpy(ginfo->ProductID, productid_g);	// disable for tmp
-		     strcpy(ginfo->FirmwareVersion, firmver_g); // disable for tmp
+   		     strlcpy(ginfo->SSID, ssid_g, sizeof(ginfo->SSID));
+		     strlcpy(ginfo->NetMask, get_lan_netmask(), sizeof(ginfo->NetMask));
+		     strlcpy(ginfo->ProductID, productid_g, sizeof(ginfo->ProductID));	// disable for tmp
+		     strlcpy(ginfo->FirmwareVersion, firmver_g, sizeof(ginfo->FirmwareVersion)); // disable for tmp
 		     memcpy(ginfo->MacAddress, mac, 6);
 		     ginfo->sw_mode = get_sw_mode();
 #ifdef WAVESERVER    // eric++
@@ -358,7 +383,7 @@ char *processPacket(int sockfd, char *pdubuf, unsigned short cli_port)
 		  	getStorageStatus(st);
 			sendInfo(sockfd, pdubuf_res,send_port);
 			return pdubuf_res;		     	
-
+		}
 		case NET_CMD_ID_GETINFO_EX2:
 		     _dprintf("\n we got case GETINFO_EX2\n");	// tmp test
 		     ginfo=(PKT_GET_INFO *)(pdubuf_res+sizeof(IBOX_COMM_PKT_RES));

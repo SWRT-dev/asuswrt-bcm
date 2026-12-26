@@ -442,12 +442,8 @@ var wl_info = {
 			})()
 };
 //wireless end
-var rc_support = '<% nvram_get("rc_support"); %>';
 function isSupport(_ptn){
 	var ui_support = [<% get_ui_support(); %>][0];
-	if(_ptn == "uu_accel")
-		if(rc_support.search("uu_accel") != -1)
-			return 1;
 	return (ui_support[_ptn]) ? ui_support[_ptn] : 0;
 }
 
@@ -4630,6 +4626,71 @@ function plainPasswordSwitch(obj, event){
 	(event === 'focus') ? (obj.type = 'text') : (obj.type = 'password');						
 }
 
+function checkPolicy() {
+
+    const applyRule = () => {
+        httpApi.privateEula.set("1", function(){
+            httpApi.securityUpdate.set(1);
+            httpApi.nvramSet({
+                "webs_update_enable": 1,
+                "action_mode": "apply",
+                "rc_service": "saveNvram"
+            });
+        })
+    }
+
+    if (policy_status.EULA == "0") {
+        const policyModal = new PolicyUpdateModalComponent();
+        policyModal.show();
+    } else if (policy_status.EULA == 1 && ((policy_status.PP == 1 && policy_status.PP_time != "") || (policy_status.PP == 0 && policy_status.PP_time == ""))) {
+        const policyModal = new PolicyModalComponent({
+            policy: 'PP',
+            agreeCallback: applyRule,
+            submit_reload: 1
+        });
+        policyModal.show();
+    } else if (policy_status.TM == 1 && policy_status.TM_time == '') {
+        const policyModal = new PolicyModalComponent({
+            policy: "TM"
+        });
+        policyModal.show();
+    }
+}
+setTimeout(() => {
+    if (typeof httpApi === 'undefined') {
+        const httpApi_script = document.createElement('script');
+        httpApi_script.src = '/js/httpApi.js';
+        document.head.appendChild(httpApi_script);
+        httpApi_script.onload = () => {
+			if (re_mode != 1) {
+				if (typeof policy_status === 'undefined') {
+					const policy_script = document.createElement('script');
+					policy_script.src = '/js/asus_policy.js';
+					document.head.appendChild(policy_script);
+					policy_script.onload = () => {
+						checkPolicy();
+					}
+				} else {
+					checkPolicy();
+				}
+			}
+        }
+    } else {
+		if (re_mode != 1) {
+			if (typeof policy_status === 'undefined') {
+				const policy_script = document.createElement('script');
+				policy_script.src = '/js/asus_policy.js';
+				document.head.appendChild(policy_script);
+				policy_script.onload = () => {
+					checkPolicy();
+				}
+			} else {
+				checkPolicy();
+			}
+		}
+    }
+}, 1500);
+
 document.addEventListener('DOMContentLoaded', function() {
 	setTimeout(function(){
 		const styleSheets = document.styleSheets;
@@ -4664,3 +4725,4 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 	}, (parent.webWrapper ? 1000 : 300));
 });
+

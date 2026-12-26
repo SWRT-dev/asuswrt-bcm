@@ -2149,6 +2149,9 @@ extern int hmavpn_main(int argc, char **argv);
 #ifdef RTCONFIG_NORDVPN
 extern int nordvpn_main(int argc, char **argv);
 #endif
+#ifdef RTCONFIG_SURFSHARK
+extern int surfshark_main(int argc, char **argv);
+#endif
 
 // wanduck.c
 #if defined(RTCONFIG_LANWAN_LED) || defined(RTCONFIG_HND_ROUTER) || defined(RTCONFIG_HND_ROUTER_AX)
@@ -2209,6 +2212,24 @@ void free_usb_devices(usb_device_info_t **device_list);
 #endif
 
 // dsl_fb.c
+
+#ifdef RTCONFIG_DBLOG
+enum {
+	DBLOG_STATE_INIT = 0
+	,DBLOG_STATE_RUN = 1
+	,DBLOG_STATE_REBOOT = 2
+	,DBLOG_STATE_PAUSE = 3
+	,DBLOG_STATE_STOP = 4
+	,DBLOG_STATE_FINISH = 5
+	,DBLOG_STATE_SENDMAIL_SUCCESS
+	,DBLOG_STATE_SENDMAIL_FAIL_SMTP
+	,DBLOG_STATE_SENDMAIL_FAIL_DISK_SPACE
+	,DBLOG_STATE_SENDMAIL_FAIL_OTHER
+	,DBLOG_STATE_ERR_USB
+	,DBLOG_STATE_ERR_OTHERS
+}; // You should sync it with dblog/daemon/dblog.h
+#endif /* RTCONFIG_DBLOG */
+
 extern unsigned long readFileSize( char *filepath );
 #ifdef RTCONFIG_AHS
 #define AHS_HWSW_ST_JFFS_FILE "ahs_hwsw_status.txt"
@@ -2249,6 +2270,7 @@ extern int dsld_main(int argc, char **argv);
 #endif
 
 //services.c
+extern int write_etc_hosts();
 extern void write_static_leases(FILE *fp);
 #ifdef RTCONFIG_DHCP_OVERRIDE
 extern int restart_dnsmasq(int need_link_DownUp);
@@ -2876,6 +2898,10 @@ extern void exec_tcplugin();
 extern int speedtest_main(int argc, char **argv);
 extern void wan_bandwidth_detect(void);
 extern int speedtest();
+
+#if defined(RTCONFIG_OOKLA) || defined(RTCONFIG_OOKLA_LITE)
+extern int ookla_quota_mon_main(int argc, char *argv[]);
+#endif
 
 #if defined(RTCONFIG_BWDPI)
 extern int bwdpi_main(int argc, char **argv);

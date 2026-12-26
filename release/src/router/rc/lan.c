@@ -23,6 +23,7 @@
 */
 
 #include <shared.h>
+#include <shutils.h>
 #include <rc.h>
 #ifndef UU_INT
 typedef u_int64_t u64;
@@ -401,7 +402,7 @@ void start_wl(void)
 				if (strncmp(ifname, "wl", 2) == 0) {
 					if (get_ifname_unit(ifname, &unit, &subunit) < 0)
 						continue;
-					if (!subunit || !wl_vif_enabled(ifname, tmp))
+					if (!wl_vif_enabled(ifname, tmp))
 						continue; /* Ignore dsiabled WL VIF */
 				}
 				// get the instance number of the wl i/f
@@ -642,7 +643,7 @@ int ipv6_getconf(const char *ifname, const char *name)
 	if (f_read_string(path, sval, sizeof(sval)) <= 0)
 		return 0;
 
-	return atoi(sval);
+	return safe_atoi(sval);
 }
 
 void set_default_accept_ra(int flag)
@@ -865,7 +866,7 @@ static int check_bonding_mode(const char *mode)
 		return 0;
 
 	if (isdigit(*mode) && strlen(mode) == 1) {
-		v = atoi(mode);
+		v = safe_atoi(mode);
 		if (v < 0 || v > 6)
 			return 0;
 		ret = 1;
@@ -1646,9 +1647,10 @@ void start_lan(void)
 				if (strncmp(ifname, "wl", 2) == 0) {
 					if (get_ifname_unit(ifname, &unit, &subunit) < 0)
 						continue;
-					if (!subunit || !wl_vif_enabled(ifname, tmp))
+					if (!wl_vif_enabled(ifname, tmp))
 						continue; /* Ignore disabled WL VIF */
-					wl_vif_hwaddr_set(ifname);
+					if (subunit != -1)
+						wl_vif_hwaddr_set(ifname);
 				}
 #endif
 #ifdef RTCONFIG_CONCURRENTREPEATER
@@ -1786,7 +1788,7 @@ void start_lan(void)
 							if(strcmp(ifname, nic_if) == 0)
 							{
 								int vlan_id;
-								if((vlan_id = atoi(ifname + 4)) > 0)
+								if((vlan_id = safe_atoi(ifname + 4)) > 0)
 								{
 									char id[8];
 									sprintf(id, "%d", vlan_id);
@@ -2356,8 +2358,8 @@ gmac3_no_swbr:
 		 * forwarding policy.
 		 */
 		info.enable = 1;
-		info.policy = atoi(nvram_safe_get("dpsta_policy"));
-		info.lan_uif = atoi(nvram_safe_get("dpsta_lan_uif"));
+		info.policy = safe_atoi(nvram_safe_get("dpsta_policy"));
+		info.lan_uif = safe_atoi(nvram_safe_get("dpsta_lan_uif"));
 		foreach(name, nvram_safe_get("dpsta_ifnames"), next) {
 			strcpy((char *)info.upstream_if[di], name);
 			di++;
@@ -2558,6 +2560,11 @@ _dprintf("nat_rule: stop_nat_rules 1.\n");
 
 #ifdef RTCONFIG_CFGSYNC
 	//update_macfilter_relist();start lan??
+#endif
+#if defined(RTCONFIG_AMAS) && defined(RTCONFIG_HND_ROUTER_AX_6756)
+	//tmp workaround for wifi backhaul issue
+	if (nvram_get_int("re_mode") == 1)
+		eval("ebtables", "-A", "FORWARD", "-p", "PPP_SES", "-j", "SKIPLOG");
 #endif
 
 	post_start_lan();
@@ -2891,12 +2898,12 @@ void do_static_routes(int add)
 
 		if (add) {
 			for (r = 3; r >= 0; --r) {
-				if (route_add(ifname, atoi(metric) + 1, dest, gateway, mask) == 0) break;
+				if (route_add(ifname, safe_atoi(metric) + 1, dest, gateway, mask) == 0) break;
 				sleep(1);
 			}
 		}
 		else {
-			route_del(ifname, atoi(metric) + 1, dest, gateway, mask);
+			route_del(ifname, safe_atoi(metric) + 1, dest, gateway, mask);
 		}
 	}
 	free(buf);
@@ -3787,7 +3794,7 @@ static int radio_join(int idx, int unit, int subunit, void *param)
 
 	sprintf(f, "/var/run/radio.%d.%d.pid", unit, subunit < 0 ? 0 : subunit);
 	if (f_read_string(f, s, sizeof(s)) > 0) {
-		if ((i = atoi(s)) > 1) {
+		if ((i = safe_atoi(s)) > 1) {
 			kill(i, SIGTERM);
 			sleep(1);
 		}
@@ -3977,7 +3984,7 @@ int delay_main(int argc, char *argv[])
 	int i;
 
 	if(argc > 1){
-		uptime_wait(atoi(argv[1]));
+		uptime_wait(safe_atoi(argv[1]));
 		memset(buff, 0, sizeof(buff));
 		i = 2;
 		while(i < argc){
@@ -4003,11 +4010,11 @@ int radio_main(int argc, char *argv[])
 HELP:
 		usage_exit(argv[0], "on|off|toggle|switch|join [N]\n");
 	}
-	unit = (argc >= 3) ? atoi(argv[2]) : -1;
+	unit = (argc >= 3) ? safe_atoi(argv[2]) : -1;
 #ifdef RTCONFIG_QCA
-	subunit = (argc >= 4) ? atoi(argv[3]) : -1;
+	subunit = (argc >= 4) ? safe_atoi(argv[3]) : -1;
 #else
-	subunit = (argc >= 4) ? atoi(argv[3]) : 0;
+	subunit = (argc >= 4) ? safe_atoi(argv[3]) : 0;
 #endif
 
 	if (strcmp(argv[1], "toggle") == 0)
@@ -4063,7 +4070,7 @@ int wdist_main(int argc, char *argv[])
 		}
 		usage_exit(argv[0], "<meters>");
 	}
-	if ((n = atoi(argv[1])) <= 0) setup_wldistance();
+	if ((n = safe_atoi(argv[1])) <= 0) setup_wldistance();
 		else set_wldistance(n);
 	return 0;
 }
@@ -4947,9 +4954,10 @@ void start_lan_wl(void)
 				if (strncmp(ifname, "wl", 2) == 0) {
 					if (get_ifname_unit(ifname, &unit, &subunit) < 0)
 						continue;
-					if (!subunit || !wl_vif_enabled(ifname, tmp))
+					if (!wl_vif_enabled(ifname, tmp))
 						continue; /* Ignore disabled WL VIF */
-					wl_vif_hwaddr_set(ifname);
+					if (subunit != -1)
+						wl_vif_hwaddr_set(ifname);
 				}
 				else if (wl_ioctl(ifname, WLC_GET_INSTANCE, &unit, sizeof(unit))) {
 					continue;
@@ -5084,7 +5092,7 @@ void start_lan_wl(void)
 							if(strcmp(ifname, nic_if) == 0)
 							{
 								int vlan_id;
-								if((vlan_id = atoi(ifname + 4)) > 0)
+								if((vlan_id = safe_atoi(ifname + 4)) > 0)
 								{
 									char id[8];
 									sprintf(id, "%d", vlan_id);
@@ -5429,8 +5437,8 @@ gmac3_no_swbr:
 		 * forwarding policy.
 		 */
 		info.enable = 1;
-		info.policy = atoi(nvram_safe_get("dpsta_policy"));
-		info.lan_uif = atoi(nvram_safe_get("dpsta_lan_uif"));
+		info.policy = safe_atoi(nvram_safe_get("dpsta_policy"));
+		info.lan_uif = safe_atoi(nvram_safe_get("dpsta_lan_uif"));
 		foreach(name, nvram_safe_get("dpsta_ifnames"), next) {
 			strcpy((char *)info.upstream_if[di], name);
 			di++;
@@ -5482,6 +5490,12 @@ gmac3_no_swbr:
 	enable_jumbo_frame();
 #endif
 
+#if defined(RTCONFIG_AMAS) && defined(RTCONFIG_HND_ROUTER_AX_6756)
+	//tmp workaround for wifi backhaul issue
+	if (nvram_get_int("re_mode") == 1)
+		eval("ebtables", "-A", "FORWARD", "-p", "PPP_SES", "-j", "SKIPLOG");
+#endif
+
 	free(lan_ifname);
 
 	post_start_lan_wl();
@@ -5514,7 +5528,7 @@ void restart_wl(void)
 			if (strncmp(ifname, "wl", 2) == 0) {
 				if (get_ifname_unit(ifname, &unit, &subunit) < 0)
 					continue;
-				if (!subunit || !wl_vif_enabled(ifname, tmp))
+				if (!wl_vif_enabled(ifname, tmp))
 					continue; /* Ignore dsiabled WL VIF */
 			}
 			// get the instance number of the wl i/f

@@ -258,7 +258,7 @@ int ntp_main(int argc, char *argv[])
 #endif
 			if(strcmp(server, DEFAULT_NTP_SERVER)) //customer setting
 			{
-				ret = doSystem("nslookup %s &> /dev/null", server);
+				ret = safe_do_system("nslookup %s &> /dev/null", server);
 				if (ret == 0)
 				_eval(args, NULL, 0, &pid);
 				strlcpy(server, DEFAULT_NTP_SERVER, sizeof(server));
@@ -269,7 +269,7 @@ int ntp_main(int argc, char *argv[])
 				while(server_list[server_idx])
 				{
 					strlcpy(server, server_list[server_idx], sizeof(server));
-					ret = doSystem("nslookup %s &> /dev/null", server_list[server_idx]);
+					ret = safe_do_system("nslookup %s &> /dev/null", server_list[server_idx]);
 					if (ret == 0)
 					_eval(args, NULL, 0, &pid);
 					server_idx++;

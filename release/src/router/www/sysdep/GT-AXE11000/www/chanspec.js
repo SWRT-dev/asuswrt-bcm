@@ -34,7 +34,9 @@ var band6gBW160_limit = (function(){
 	if(isSupport('wifi6e') || isSupport('wifi7')){
 		if(based_modelid == "GT-AXE11000" 
 		|| based_modelid == "RT-AXE95Q" 
-		|| based_modelid == "ET12"){
+		|| based_modelid == "ET12"
+		|| based_modelid == "ET8_V2"
+		|| based_modelid == "ET8PRO"){
 			return true
 		}
 	}
@@ -484,13 +486,13 @@ function wl_chanspec_list_change(){
 		else if(band == "2"){	// 5 GHz-2 - high band
 			wl_channel_list_5g_2 = JSON.parse('<% channel_list_5g_2(); %>');
 			if(is_ID_sku){
-                            wl_channel_list_5g_2 = wl_channel_list_5g_2.filter((ch)=>{
-                                if( parseInt(ch) < 165
-                                && (parseInt(ch) < 100 || parseInt(ch) > 144)){
-                                    return ch;
-                                }
-                            });
-                        }
+				wl_channel_list_5g_2 = wl_channel_list_5g_2.filter((ch)=>{
+					if( parseInt(ch) < 165
+					   && (parseInt(ch) < 100 || parseInt(ch) > 144)){
+						return ch;
+					}
+				});
+			}
 
 			if(band6g_support){		// due to GT-AXE11000 does not support
 				if(document.getElementById('psc6g_checkbox').checked){

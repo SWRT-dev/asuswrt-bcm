@@ -1311,6 +1311,159 @@ int restart_dnsmasq(int need_link_DownUp)
 }
 #endif
 
+int write_etc_hosts()
+{
+	FILE *fp;
+	char lan_hostname[64] = {0};
+	char lan_domain[256] = {0};
+	char lan_ipaddr[16] = {0};
+	char *mac, *ip, *dns, *hostname;
+	char *nv, *nvp, *b;
+	unsigned char ea[ETHER_ADDR_LEN];
+#ifdef RTCONFIG_USB
+	char computer_name[64] = {0};
+#endif
+#ifdef RTCONFIG_IPV6
+	char *value;
+#endif
+	int i;
+	const char *default_names[] = {
+		DUT_DOMAIN_NAME,
+		"asusrouter.com",
+		"www.asusrepeater.com",
+		"asusrepeater.com",
+		"www.asusap.com",
+		"asusap.com",
+		"www.asusswitch.com",
+		"asusswitch.com",
+		"router.asus.com",
+		"repeater.asus.com",
+		"ap.asus.com",
+		"www.asusnetwork.net",
+		"asusswitch.net",
+		"asusrepeater.net",
+		"asusap.net",
+		"zenwifi.net",
+#if defined(RTCONFIG_BUSINESS)
+		"www.expertwifi.net",
+		OLD_DUT_DOMAIN_NAME,
+#else
+		"expertwifi.net",
+#endif
+		NULL
+	};
+
+	fp = fopen("/etc/hosts.tmp", "w");
+	if (!fp) {
+		perror("/etc/hosts.tmp");
+		return -1;
+	}
+
+	strlcpy(lan_hostname, get_lan_hostname(), sizeof(lan_hostname));
+	strlcpy(lan_domain, nvram_safe_get("lan_domain"), sizeof(lan_domain));
+	if (!is_valid_domainname(lan_domain) || strstr(lan_domain, "asus.com"))
+		lan_domain[0] = '\0';
+
+	if ((repeater_mode()
+#if defined(RTCONFIG_BCMWL6) && defined(RTCONFIG_PROXYSTA)
+		|| psr_mode() || mediabridge_mode()
+#elif defined(RTCONFIG_REALTEK) || defined(RTCONFIG_QCA) || defined(RTCONFIG_RALINK)
+		|| mediabridge_mode()
+#endif
+#if defined(RTCONFIG_DPSTA) || defined(RTCONFIG_DPSR)
+		|| ((dpsta_mode() || dpsr_mode()) && nvram_get_int("re_mode") == 0)
+#endif
+		|| (rp_mode() && nvram_get_int("re_mode") == 0)
+		) && nvram_get_int("wlc_state") != WLC_STATE_CONNECTED && !nvram_match("lan_proto", "static")
+	){
+		strlcpy(lan_ipaddr, nvram_default_get("lan_ipaddr"), sizeof(lan_ipaddr));
+	}
+	else {
+		strlcpy(lan_ipaddr, nvram_safe_get("lan_ipaddr"), sizeof(lan_ipaddr));
+	}
+
+	/* loclhost ipv4 */
+	fprintf(fp, "127.0.0.1 localhost.localdomain localhost\n");
+
+	/* lan hostname.domain hostname */
+	fprintf(fp, "%s %s.%s %s\n", lan_ipaddr, lan_hostname, lan_domain, lan_hostname);
+
+	/* mdns fallback */
+	fprintf(fp, "%s %s.local\n", lan_ipaddr, lan_hostname);
+
+	/* default names */
+	i = 0;
+	while (default_names[i]) {
+		fprintf(fp, "%s %s\n", lan_ipaddr, default_names[i]);
+		i++;
+	}
+
+	nv = nvp = strdup(nvram_safe_get("dhcp_staticlist"));
+	if (nv)
+	{
+		/* Parsing dhcp_staticlist nvram variable. */
+		while ((b = strsep(&nvp, "<")) != NULL) {
+			mac = ip = dns = hostname = NULL;
+			if ((vstrsep(b, ">", &mac, &ip, &dns, &hostname) < 2))
+				continue;
+
+			if (!ether_atoe(mac, ea))
+				continue;
+
+			if (ip && *ip != '\0' && hostname && *hostname != '\0' && is_valid_hostname(hostname))
+			{
+				fprintf(fp, "%s %s.%s\n", ip, hostname, lan_domain);
+			}
+		}
+		free(nv);
+	}
+
+#ifdef RTCONFIG_USB
+	/* samba name */
+	strlcpy(computer_name, nvram_safe_get("computer_name"), sizeof(computer_name));
+	if (is_valid_hostname(computer_name)
+	 && strcasecmp(lan_hostname, computer_name)) {
+		fprintf(fp, "%s %s.%s %s\n", lan_ipaddr, computer_name, lan_domain, computer_name);
+	}
+#endif
+#ifdef RTCONFIG_DSL
+	fprintf(fp, "192.168.121.70 ntp01.mvp.tivibu.com.tr\n");
+	fprintf(fp, "192.168.121.71 ntp02.mvp.tivibu.com.tr\n");
+#endif
+
+#ifdef RTCONFIG_IPV6
+	if (ipv6_enabled()) {
+		/* localhost ipv6 */
+		fprintf(fp, "::1 ip6-localhost ip6-loopback\n");
+		/* multicast ipv6 */
+		fprintf(fp, "fe00::0 ip6-localnet\n"
+					"ff00::0 ip6-mcastprefix\n"
+					"ff02::1 ip6-allnodes\n"
+					"ff02::2 ip6-allrouters\n");
+
+		/* lan6 hostname.domain hostname */
+		value = (char*) ipv6_router_address(NULL);
+		if (*value) {
+			fprintf(fp, "%s %s.%s %s\n", value, lan_hostname, lan_domain, lan_hostname);
+
+			/* mdns fallback */
+			fprintf(fp, "%s %s.local\n", value, lan_hostname);
+		}
+	}
+#endif
+
+	if (ferror(fp)) {
+		perror("fprintf");
+		fclose(fp);
+		unlink("/etc/hosts.tmp");
+		return -1;
+	}
+
+	fclose(fp);
+	unlink("/etc/hosts");
+	rename("/etc/hosts.tmp", "/etc/hosts");
+	return 0;
+}
 
 #ifdef RTCONFIG_WIFI_SON
 void gen_apmode_dnsmasq(void)
@@ -1341,14 +1494,14 @@ void gen_apmode_dnsmasq(void)
 	fprintf(fp,"cache-size=1500\n");
 	fprintf(fp,"min-port=4096\n");
 	fprintf(fp,"dhcp-range=guest,%s2,%s254,%s,%ds\n",
-		glan,glan, nvram_safe_get("lan_netmask_rt"), 86400);
+		glan,glan, nvram_conf_safe_get("lan_netmask_rt"), 86400);
 	fprintf(fp,"dhcp-option=lan,3,%s\n",APMODE_BRGUEST_IP);
 #if 0
 	fprintf(fp,"dhcp-option=lan,252,\n");
 #endif
 	fprintf(fp,"dhcp-authoritative\n");
- 	fprintf(fp,"listen-address=127.0.0.1,%s\n",nvram_safe_get("lan_ipaddr"));
- 	fprintf(fp,"no-dhcp-interface=%s\n",nvram_safe_get("lan_ifname"));
+ 	fprintf(fp,"listen-address=127.0.0.1,%s\n",nvram_conf_safe_get("lan_ipaddr"));
+ 	fprintf(fp,"no-dhcp-interface=%s\n",nvram_conf_safe_get("lan_ifname"));
 
 	fclose(fp);
 	stop_dnsmasq();
@@ -1359,12 +1512,9 @@ void gen_apmode_dnsmasq(void)
 void start_dnsmasq(void)
 {
 	FILE *fp;
-	char *lan_ifname, *lan_ipaddr, *lan_hostname;
+	char *lan_ifname, *lan_ipaddr;
 	char *value, *value2;
 	int /*i,*/ have_dhcp = 0;
-	char *mac, *ip, *dns, *hostname, *lan_domain;
-	char *nv, *nvp, *b;
-	unsigned char ea[ETHER_ADDR_LEN];
 #ifdef RTCONFIG_IPSEC
 	int unit;
 	char tmpStr[20];
@@ -1383,7 +1533,7 @@ void start_dnsmasq(void)
 	if (f_exists("/etc/dnsmasq.conf"))
 		unlink("/etc/dnsmasq.conf");
 
-	lan_ifname = nvram_safe_get("lan_ifname");
+	lan_ifname = nvram_conf_safe_get("lan_ifname");
 
 	if ((repeater_mode()
 #if defined(RTCONFIG_BCMWL6) && defined(RTCONFIG_PROXYSTA)
@@ -1398,111 +1548,9 @@ void start_dnsmasq(void)
 		) && nvram_get_int("wlc_state") != WLC_STATE_CONNECTED && !nvram_match("lan_proto", "static"))
 		lan_ipaddr = nvram_default_get("lan_ipaddr");
 	else
-		lan_ipaddr = nvram_safe_get("lan_ipaddr");
+		lan_ipaddr = nvram_conf_safe_get("lan_ipaddr");
 
-	/* write /etc/hosts */
-	if ((fp = fopen("/etc/hosts", "w")) != NULL) {
-		/* loclhost ipv4 */
-		fprintf(fp, "127.0.0.1 localhost.localdomain localhost\n");
-
-		/* lan hostname.domain hostname */
-		lan_hostname = get_lan_hostname();
-		fprintf(fp, "%s %s.%s %s\n", lan_ipaddr,
-			    lan_hostname, nvram_safe_get("lan_domain"),
-			    lan_hostname);
-
-		/* mdns fallback */
-		fprintf(fp, "%s %s.local\n", lan_ipaddr, lan_hostname);
-
-		/* default names */
-		fprintf(fp, "%s %s\n", lan_ipaddr, DUT_DOMAIN_NAME);
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusrouter.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "www.asusrepeater.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusrepeater.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "www.asusap.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusap.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "www.asusswitch.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusswitch.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "router.asus.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "repeater.asus.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "ap.asus.com");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "www.asusnetwork.net");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusswitch.net");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusrepeater.net");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "asusap.net");
-		fprintf(fp, "%s %s\n", lan_ipaddr, "zenwifi.net");
-#if defined(RTCONFIG_BUSINESS)
-		fprintf(fp, "%s %s\n", lan_ipaddr, "www.expertwifi.net");
-		fprintf(fp, "%s %s\n", lan_ipaddr, OLD_DUT_DOMAIN_NAME);
-#else
-		fprintf(fp, "%s %s\n", lan_ipaddr, "expertwifi.net");
-#endif
-
-	nv = nvp = strdup(nvram_safe_get("dhcp_staticlist"));
-	if (nv)
-	{
-		lan_domain = nvram_safe_get("lan_domain");		
-		/* Parsing dhcp_staticlist nvram variable. */
-		while ((b = strsep(&nvp, "<")) != NULL) {
-			dns = NULL;
-			hostname = NULL;
-			if ((vstrsep(b, ">", &mac, &ip, &dns, &hostname) < 2))
-				continue;
-
-			if (!ether_atoe(mac, ea))
-				continue;
-
-			if(ip && *ip != '\0' && hostname && *hostname != '\0' && is_valid_hostname(hostname))
-			{
-				fprintf(fp, "%s %s.%s\n", ip, hostname, lan_domain);
-			}	
-		}
-		free(nv);	
-	}
-		
-#ifdef RTCONFIG_USB
-		/* samba name */
-		if (is_valid_hostname(value = nvram_safe_get("computer_name")) &&
-		    strcasecmp(lan_hostname, value) != 0) {
-			fprintf(fp, "%s %s.%s %s\n", lan_ipaddr,
-				    value, nvram_safe_get("lan_domain"),
-				    value);
-		}
-#endif
-#ifdef RTCONFIG_DSL
-		fprintf(fp, "192.168.121.70 ntp01.mvp.tivibu.com.tr\n");
-		fprintf(fp, "192.168.121.71 ntp02.mvp.tivibu.com.tr\n");
-#endif
-
-#ifdef RTCONFIG_IPV6
-		if (ipv6_enabled()) {
-			/* localhost ipv6 */
-			fprintf(fp, "::1 ip6-localhost ip6-loopback\n");
-			/* multicast ipv6 */
-			fprintf(fp, "fe00::0 ip6-localnet\n"
-				    "ff00::0 ip6-mcastprefix\n"
-				    "ff02::1 ip6-allnodes\n"
-				    "ff02::2 ip6-allrouters\n");
-
-			/* lan6 hostname.domain hostname */
-			value = (char*) ipv6_router_address(NULL);
-			if (*value) {
-				fprintf(fp, "%s %s.%s %s\n", value,
-					    lan_hostname, nvram_safe_get("lan_domain"),
-					    lan_hostname);
-
-				/* mdns fallback */
-				fprintf(fp, "%s %s.local\n", value, lan_hostname);
-			}
-		}
-#endif
-		append_custom_config("hosts", fp);
-		fclose(fp);
-		use_custom_config("hosts", "/etc/hosts");
-		run_postconf("hosts","/etc/hosts");
-		chmod("/etc/hosts", 0644);
-	} else
-		perror("/etc/hosts");
+	write_etc_hosts();
 
 #ifdef RTCONFIG_REDIRECT_DNAME
 	if (nvram_invmatch("redirect_dname", "0") && access_point_mode()) {
@@ -1516,9 +1564,9 @@ void start_dnsmasq(void)
 				/* DHCP range */
 				char dhcp_start[16], dhcp_end[16], lan_netmask[16];
 
-				strcpy(dhcp_start, nvram_safe_get("dhcp_start"));
-				strcpy(dhcp_end, nvram_safe_get("dhcp_end"));
-				strcpy(lan_netmask, nvram_safe_get("lan_netmask"));
+				strlcpy(dhcp_start, nvram_conf_safe_get("dhcp_start"), sizeof(dhcp_start));
+				strlcpy(dhcp_end, nvram_conf_safe_get("dhcp_end"), sizeof(dhcp_end));
+				strlcpy(lan_netmask, nvram_conf_safe_get("lan_netmask"), sizeof(lan_netmask));
 
 				if (!chk_valid_startend(lan_ipaddr, dhcp_start, dhcp_end, lan_netmask)) {
 					dbg("reset DHCP range: %s ~ %s\n", dhcp_start, dhcp_end);
@@ -1526,12 +1574,12 @@ void start_dnsmasq(void)
 					nvram_set("dhcp_end", dhcp_end);
 				}
 
-				fprintf(fp, "interface=%s\n", nvram_safe_get("lan_ifname"));
+				fprintf(fp, "interface=%s\n", nvram_conf_safe_get("lan_ifname"));
 				fprintf(fp, "dhcp-range=lan,%s,%s,%s,%ss\n",
 								dhcp_start,
 								dhcp_end,
 								lan_netmask,
-								nvram_safe_get("dhcp_lease"));
+								nvram_conf_safe_get("dhcp_lease"));
 				/* Gateway */
 				fprintf(fp, "dhcp-option=lan,3,%s\n", lan_ipaddr);
 				/* Faster for moving clients, if authoritative */
@@ -1619,8 +1667,8 @@ void start_dnsmasq(void)
 	) {
 		for(unit = WAN_UNIT_FIRST; unit < WAN_UNIT_MAX; ++unit){
 			sprintf(tmpStr,"wan%d_gw_ifname",unit);
-			if (0 != strlen(nvram_safe_get(tmpStr)))
-				fprintf(fp,"interface=%s\n", nvram_safe_get(tmpStr));	// dns on IPSec VPN interfaces
+			if (0 != strlen(nvram_conf_safe_get(tmpStr)))
+				fprintf(fp,"interface=%s\n", nvram_conf_safe_get(tmpStr));	// dns on IPSec VPN interfaces
 		}
 	}
 #endif
@@ -1664,7 +1712,7 @@ void start_dnsmasq(void)
 	}
 
 	/* lan domain */
-	value = nvram_safe_get("lan_domain");
+	value = nvram_conf_safe_get("lan_domain");
 	if (*value) {
 		fprintf(fp, "domain=%s\n"
 			    "expand-hosts\n", value);	// expand hostnames in hosts file
@@ -1719,7 +1767,7 @@ void start_dnsmasq(void)
 				|| (rp_mode() && nvram_get_int("re_mode") == 0)
 			)
 		)
-			dhcp_lease = atoi(nvram_default_get("dhcp_lease"));
+			dhcp_lease = safe_atoi(nvram_default_get("dhcp_lease"));
 		else
 			dhcp_lease = nvram_get_int("dhcp_lease");
 
@@ -1735,7 +1783,7 @@ void start_dnsmasq(void)
 			else
 #endif
 			fprintf(fp, "dhcp-range=lan,%s,%s,%s,%ds\n",
-				dhcp_start, dhcp_end, nvram_safe_get("lan_netmask"), dhcp_lease);
+				dhcp_start, dhcp_end, nvram_conf_safe_get("lan_netmask"), dhcp_lease);
 
 #ifdef RTCONFIG_WIFI_SON
 			//if (nvram_get_int("wl0.1_bss_enabled"))
@@ -1750,7 +1798,7 @@ void start_dnsmasq(void)
 					guest.s_addr = htonl(dip[i]);
 					fprintf(fp, ",%s",inet_ntoa(guest));
 				}
-				fprintf(fp, ",%s,%ds\n",nvram_safe_get("lan_netmask"), dhcp_lease);
+				fprintf(fp, ",%s,%ds\n",nvram_conf_safe_get("lan_netmask"), dhcp_lease);
 			}
 #endif
 
@@ -1764,7 +1812,7 @@ void start_dnsmasq(void)
 			if ((value = strrchr(lan, '.')) != NULL) *(value + 1) = 0;
 
 			fprintf(fp, "dhcp-range=lan,%s%d,%s%d,%s,%ds\n",
-				lan, start, lan, start + count - 1, nvram_safe_get("lan_netmask"), dhcp_lease);
+				lan, start, lan, start + count - 1, nvram_conf_safe_get("lan_netmask"), dhcp_lease);
 
 #ifdef RTCONFIG_WIFI_SON
 			//if (nvram_get_int("wl0.1_bss_enabled"))
@@ -1777,20 +1825,20 @@ void start_dnsmasq(void)
 				if ((value = strrchr(glan, '.')) != NULL) *(value + 1) = 0;
 
 				fprintf(fp, "dhcp-range=guest,%s%d,%s%d,%s,%ds\n",
-					glan, start, glan, start + count - 1, nvram_safe_get("lan_netmask"), dhcp_lease);
+					glan, start, glan, start + count - 1, nvram_conf_safe_get("lan_netmask"), dhcp_lease);
 
 			}
 #endif
 		}
 
 		/* Gateway, if not set, force use lan ipaddr to avoid repeater issue */
-		value = nvram_safe_get("dhcp_gateway_x");
+		value = nvram_conf_safe_get("dhcp_gateway_x");
 		value = (*value && inet_addr(value)) ? value : lan_ipaddr;
 		fprintf(fp, "dhcp-option=lan,3,%s\n", value);
 
 		/* DNS server and additional router address */
-		value = nvram_safe_get("dhcp_dns1_x");
-		value2 = nvram_safe_get("dhcp_dns2_x");
+		value = nvram_conf_safe_get("dhcp_dns1_x");
+		value2 = nvram_conf_safe_get("dhcp_dns2_x");
 		if ((*value && inet_addr(value)) || (*value2 && inet_addr(value2)))
 			fprintf(fp, "dhcp-option=lan,6%s%s%s%s%s\n",
 				(*value && inet_addr(value) ? "," : ""),
@@ -1800,12 +1848,12 @@ void start_dnsmasq(void)
 				(nvram_match("dhcpd_dns_router","1") ? ",0.0.0.0" : ""));
 
 		/* LAN Domain */
-		value = nvram_safe_get("lan_domain");
+		value = nvram_conf_safe_get("lan_domain");
 		if (*value)
 			fprintf(fp, "dhcp-option=lan,15,%s\n", value);
 
 		/* WINS server */
-		value = nvram_safe_get("dhcp_wins_x");
+		value = nvram_conf_safe_get("dhcp_wins_x");
 		if (*value && inet_addr(value)) {
 			fprintf(fp, "dhcp-option=lan,44,%s\n"
 			/*	    "dhcp-option=lan,46,8\n"*/, value);
@@ -1832,7 +1880,7 @@ void start_dnsmasq(void)
 			fprintf(fp, "dhcp-option-force=cpewan-id,vi-encap:%d,%d,\"%s\"\n",
 				3561, 5, buffer);
 			fprintf(fp, "dhcp-option-force=cpewan-id,vi-encap:%d,%d,\"%s\"\n",
-				3561, 6, nvram_safe_get("productid"));
+				3561, 6, nvram_conf_safe_get("productid"));
 		}
 #endif
 
@@ -1883,9 +1931,9 @@ void start_dnsmasq(void)
 		if (stateful) {
 			/* TODO: rework WEB UI to specify ranges without prefix
 			 * TODO: add size checking, now range takes all of 16 bit */
-			dhcp_start = (inet_pton(AF_INET6, nvram_safe_get(ipv6_nvname("ipv6_dhcp_start")), &addr) > 0) ?
+			dhcp_start = (inet_pton(AF_INET6, nvram_conf_safe_get(ipv6_nvname("ipv6_dhcp_start")), &addr) > 0) ?
 			    ntohs(addr.s6_addr16[7]) : 0x1000;
-			dhcp_end = (inet_pton(AF_INET6, nvram_safe_get(ipv6_nvname("ipv6_dhcp_end")), &addr) > 0) ?
+			dhcp_end = (inet_pton(AF_INET6, nvram_conf_safe_get(ipv6_nvname("ipv6_dhcp_end")), &addr) > 0) ?
 			    ntohs(addr.s6_addr16[7]) : 0x2000;
 			fprintf(fp, "dhcp-range=lan,::%04x,::%04x,constructor:%s,%d\n",
 				(dhcp_start < dhcp_end) ? dhcp_start : dhcp_end,
@@ -1918,15 +1966,15 @@ void start_dnsmasq(void)
 			}
 
 			/* DNS server per client */
-			nv = nvp = strdup(nvram_safe_get("yadns_rulelist"));
+			nv = nvp = strdup(nvram_conf_safe_get("yadns_rulelist"));
 			while (nv && (b = strsep(&nvp, "<")) != NULL) {
 				if (vstrsep(b, ">", &name, &mac, &mode, &enable) < 3)
 					continue;
-				if (enable && atoi(enable) == 0)
+				if (enable && safe_atoi(enable) == 0)
 					continue;
 				if (!*mac || !*mode || !ether_atoe(mac, ea))
 					continue;
-				dnsmode = atoi(mode);
+				dnsmode = safe_atoi(mode);
 				/* Skip incorrect and default levels */
 				if (dnsmode < YADNS_FIRST || dnsmode >= YADNS_COUNT || dnsmode == defmode)
 					continue;
@@ -1942,8 +1990,8 @@ void start_dnsmasq(void)
 #endif
 
 		/* DNS server */
-		value = nvram_safe_get("ipv6_dns1_x");
-		value2 = nvram_safe_get("ipv6_dns2_x");
+		value = nvram_conf_safe_get("ipv6_dns1_x");
+		value2 = nvram_conf_safe_get("ipv6_dns2_x");
 		const char *p = NULL, *p2 = NULL;
 #if defined(RTCONFIG_SMARTDNS)
 		if(nvram_match("smartdns_enable", "1") && nvram_match("smartdns_dis_ipv6", "0") && nvram_match("smartdns_dualstackip", "1")/* && nvram_match("ipv6_dnsenable", "1")*/)
@@ -1952,7 +2000,7 @@ void start_dnsmasq(void)
 #endif
 		if ((*value && *(p = ipv6_address(value))) || (*value2 && *(p2 = ipv6_address(value2)))) {
 #if defined(RTCONFIG_IPV6) && (defined(RTAX82_XD6) || defined(RTAX82_XD6S) || defined(XD6_V2) || defined(ET12))
-			if (!strncmp(nvram_safe_get("territory_code"), "CH", 2))
+			if (!strncmp(nvram_conf_safe_get("territory_code"), "CH", 2))
 				nvram_unset("ipv6_dns");
 #endif
 			fprintf(fp, "dhcp-option=lan,option6:23,%s%s%s\n",
@@ -1963,11 +2011,11 @@ void start_dnsmasq(void)
 			fprintf(fp, "dhcp-option=lan,option6:23,[::]\n");
 
 		/* LAN Domain */
-		value = nvram_safe_get("lan_domain");
+		value = nvram_conf_safe_get("lan_domain");
 		if (*value)
 			fprintf(fp, "dhcp-option=lan,option6:24,%s\n", value);
 #if defined(RTCONFIG_IPV6) && (defined(RTAX82_XD6) || defined(RTAX82_XD6S) || defined(XD6_V2) || defined(ET12))
-		if (!strncmp(nvram_safe_get("territory_code"), "CH", 2))
+		if (!strncmp(nvram_conf_safe_get("territory_code"), "CH", 2))
 			fprintf(fp, "rdnss-war\n");
 #endif
 	}
@@ -2039,6 +2087,7 @@ void start_dnsmasq(void)
 #endif
 	if (nvram_get_int("dnssec_enable")) {
 		fprintf(fp, "trust-anchor=.,20326,8,2,E06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D\n"
+		            "trust-anchor=.,38696,8,2,683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16\n"
 		            "dnssec\n");
 
 		/* If NTP isn't set yet, wait until rc's ntp signals us to start validating time */
@@ -2076,8 +2125,8 @@ void start_dnsmasq(void)
 	fprintf(fp, "script-arp\n");
 #endif
 #if defined(RTCONFIG_DNSMQ_USER)
-	if(*nvram_safe_get("dnsmq_user_domain") && *nvram_safe_get("dnsmq_user_ip"))
-		fprintf(fp, "address=/%s/%s\n", nvram_safe_get("dnsmq_user_domain"), nvram_safe_get("dnsmq_user_ip"));
+	if(*nvram_conf_safe_get("dnsmq_user_domain") && *nvram_conf_safe_get("dnsmq_user_ip"))
+		fprintf(fp, "address=/%s/%s\n", nvram_conf_safe_get("dnsmq_user_domain"), nvram_conf_safe_get("dnsmq_user_ip"));
 #endif
 
 	fprintf(fp, "edns-packet-max=1232\n");
@@ -2263,7 +2312,7 @@ void start_stubby(void)
 		)	continue;
 
 		/* Check port, if specified */
-		port = *tlsport ? atoi(tlsport) : 0;
+		port = *tlsport ? safe_atoi(tlsport) : 0;
 		if (port < 0 || port > 65535)
 			continue;
 
@@ -2562,11 +2611,11 @@ void start_s46_tunnel(int unit)
 		     "remote", AFTR,
 		     "local", nvram_safe_get(ipv6_nvname_by_unit("ipv6_ra_addr", unit)),
 		     "encaplimit", elim,
-		     atoi(ttl) ? "hoplimit" : NULL, ttl);
+		     safe_atoi(ttl) ? "hoplimit" : NULL, ttl);
 		S46_DBG("[CMD]:[ip -6 tunnel add %s mode ip4ip6 remote %s local %s encaplimit %s %s %s]\n",
 			wan_ifname, AFTR,
 			nvram_safe_get(ipv6_nvname_by_unit("ipv6_ra_addr", unit)),
-			elim, atoi(ttl) ? "hoplimit" : NULL, ttl);
+			elim, safe_atoi(ttl) ? "hoplimit" : NULL, ttl);
 
 #if defined(HND_ROUTER) && (defined(RTCONFIG_HND_ROUTER_AX_6756) || defined(RTCONFIG_HND_ROUTER_BE_4916))
 		/* Disable GSO */
@@ -2594,12 +2643,12 @@ void start_s46_tunnel(int unit)
 	     "local", nvram_safe_get(ipv6_nvname_by_unit("ipv6_s46_addr6", unit)),
 	     "dev", wan6_ifname,
 	     "encaplimit", elim,
-	     atoi(ttl) ? "hoplimit" : NULL, ttl);
+	     safe_atoi(ttl) ? "hoplimit" : NULL, ttl);
 
 	S46_DBG("[CMD]:[ip -6 tunnel add %s mode ipip6 remote %s local %s dev %s encaplimit %s %s %s]\n",
 		wan_ifname, nvram_safe_get(ipv6_nvname_by_unit("ipv6_s46_peer", unit)),
 		nvram_safe_get(ipv6_nvname_by_unit("ipv6_s46_addr6", unit)), wan6_ifname,
-		elim, atoi(ttl) ? "hoplimit" : NULL, ttl);
+		elim, safe_atoi(ttl) ? "hoplimit" : NULL, ttl);
 
 	/* Install FMRS into ip6_tunnel module via iproute2*/
 	snprintf(v6maps, sizeof(v6maps), S46_MAP_PATH, unit);
@@ -2855,7 +2904,7 @@ void start_rdisc6(void)
 	char *rdisc6_argv[] = { "rdisc6", "-r", RDISC6_RETRY_MAX, (char*) get_wan6face(), NULL };
 
 	if (getpid() != 1) {
-		notify_rc_and_wait_2min("start_rdisc6");
+		notify_rc_and_wait_1min("start_rdisc6");
 		return;
 	}
 
@@ -3136,12 +3185,19 @@ int wps_band_ssid_broadcast_off(int wps_band)
 int
 wl_wpsPincheck(char *pin_string)
 {
-	unsigned long PIN = strtoul(pin_string, NULL, 10);
+	unsigned long PIN;
 	unsigned long int accum = 0;
 	unsigned int len = strlen(pin_string);
 
 	if (len != 4 && len != 8)
 		return 	-1;
+
+	/* reject anything containing non-digit characters (e.g. shell
+	 * metacharacters) before strtoul() silently truncates the parse */
+	if (strspn(pin_string, "0123456789") != len)
+		return -1;
+
+	PIN = strtoul(pin_string, NULL, 10);
 
 	if (len == 8) {
 		accum += 3 * ((PIN / 10000000) % 10);
@@ -5112,8 +5168,8 @@ void write_rsyslogd_conf(){
 	snprintf(logport, sizeof(logport), "%s", nvram_safe_get("log_port"));
 	if((ptr = nvram_get("log_ipaddr")) != NULL && *ptr){
 		snprintf(logipaddr, sizeof(logipaddr), "%s%s%s", ptr,
-				(atoi(logport) > 0)?":":"",
-				(atoi(logport) > 0)?logport:"");
+				(safe_atoi(logport) > 0)?":":"",
+				(safe_atoi(logport) > 0)?logport:"");
 		fprintf(fp, "*.*\t@@%s\n", logipaddr);
 	}
 
@@ -5177,16 +5233,6 @@ start_syslogd(void)
 			syslogd_argv[argc++] = "1024";
 		else
 #endif
-#ifdef RTCONFIG_HND_ROUTER
-#ifdef RTCONFIG_DBLOG
-		if(nvram_match("dblog_adj_syslog", "1"))
-		{
-			syslogd_argv[argc++] = "1024";
-			nvram_set("dblog_adj_syslog", "0");
-		}
-		else
-#endif /* RTCONFIG_DBLOG */
-#endif /* RTCONFIG_HND_ROUTER */
 		syslogd_argv[argc++] = nvram_safe_get("log_size");
 	}
 	if (nvram_invmatch("log_level", "")) {
@@ -8651,9 +8697,9 @@ void start_spcmd(void)
 #else
 			my_ch2 = 0;
 #endif
-			ch0=atoi(cmd+3);
-			ch1=atoi(cmd+6);
-			ch2=atoi(cmd+10);
+			ch0=safe_atoi(cmd+3);
+			ch1=safe_atoi(cmd+6);
+			ch2=safe_atoi(cmd+10);
 			//_dprintf("[LYRA SCH] CAP's channel %d:%d:%d, mine %d:%d:%d\n", ch0, ch1, ch2, my_ch0, my_ch1, my_ch2);
 			if (ch0 && (my_ch0 != ch0)) /* 2.4G front haul channel */
 				doSystem("iwconfig %s channel %d", get_wififname(0), ch0);
@@ -8730,25 +8776,32 @@ void radiusd_ascii_to_char(void)
 
 void radiusd_updateDB(void)
 {
-
 		char *nv=NULL, *nvp=NULL, *b=NULL;
 		char *profile_idx=NULL, *userlist=NULL, *tmp=NULL;
 		char *cli_act=NULL, *cli_name=NULL, *cli_passwd=NULL, *cli_ip=NULL;
-		char tmpcmd[256];
 		char name[128];
 		char passwd[128];
+		sqlite3 *rdb = NULL;
+		sqlite3_stmt *rstmt = NULL;
+		char *rErrMsg = NULL;
+		int rrc;
 
 		unlink("/tmp/freeradius.db");
-		/* create database for radius */
+		/* create database schema — .read is a sqlite3 CLI command, requires shell */
 		system("sqlite3 /tmp/freeradius.db '.read /usr/freeradius/raddb/mods-config/sql/main/sqlite/schema.sql'");
 
 #ifdef RTCONFIG_PERMISSION_MANAGEMENT
 		if(!access("/jffs/.sys/Permission/PMS_data.db3", F_OK)){
 		//add user permission data to freeradius database.
-			//system("sqlite3 /tmp/freeradius.db 'attach \"/jffs/.sys/Permission/PMS_data.db3\" as pms;insert into main.radcheck select NULL, Name, \"Cleartext-Password\", \":=\", passwd from pms.user;'");
 			radiusd_ascii_to_char();
 		}
 #endif
+
+		if (sqlite3_open("/tmp/freeradius.db", &rdb) != SQLITE_OK) {
+			logmessage("radiusd", "radiusd_updateDB: failed to open freeradius.db");
+			return;
+		}
+
 		//add local user (for captive portal) to freeradius database.
 		nv = nvp = strdup(nvram_safe_get("captive_portal_adv_local_clientlist"));
 		if (nv) {
@@ -8758,19 +8811,40 @@ void radiusd_updateDB(void)
 				while((tmp = strsep(&userlist, ",")) != NULL ){
 					memset(name, 0, sizeof(name));
 					memset(passwd, 0, sizeof(passwd));
-					sscanf(tmp, "%[^:]:%s", name, passwd);
+					sscanf(tmp, "%127[^:]:%127s", name, passwd);
 
-			  		snprintf(tmpcmd, sizeof(tmpcmd), "sqlite3 /tmp/freeradius.db 'insert into radcheck(username,attribute,op,value) values(\"%s\",\"Cleartext-Password\",\":=\",\"%s\");'", name, passwd);
-			  		system(tmpcmd);
+					rrc = sqlite3_prepare_v2(rdb,
+						"INSERT INTO radcheck(username,attribute,op,value) VALUES(?,?,?,?)",
+						-1, &rstmt, NULL);
+					if (rrc == SQLITE_OK) {
+						sqlite3_bind_text(rstmt, 1, name,   -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 2, "Cleartext-Password", -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 3, ":=",   -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 4, passwd, -1, SQLITE_STATIC);
+						sqlite3_step(rstmt);
+						sqlite3_finalize(rstmt);
+						rstmt = NULL;
+					}
 
-			  		snprintf(tmpcmd, sizeof(tmpcmd), "sqlite3 /tmp/freeradius.db 'insert into radcheck(username,attribute,op,value) values(\"%s\",\"NAS-Identifier\",\"==\",\"%s\");'", name, "radius");
-			  		system(tmpcmd);
+					rrc = sqlite3_prepare_v2(rdb,
+						"INSERT INTO radcheck(username,attribute,op,value) VALUES(?,?,?,?)",
+						-1, &rstmt, NULL);
+					if (rrc == SQLITE_OK) {
+						sqlite3_bind_text(rstmt, 1, name,     -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 2, "NAS-Identifier", -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 3, "==",     -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 4, "radius", -1, SQLITE_STATIC);
+						sqlite3_step(rstmt);
+						sqlite3_finalize(rstmt);
+						rstmt = NULL;
+					}
 				}
 			}
 			free(nv);
 		}
-		snprintf(tmpcmd, sizeof(tmpcmd), "sqlite3 /tmp/freeradius.db 'delete from nas;'");
-		system(tmpcmd);
+
+		sqlite3_exec(rdb, "DELETE FROM nas", NULL, NULL, &rErrMsg);
+		if (rErrMsg) { sqlite3_free(rErrMsg); rErrMsg = NULL; }
 
 		//add radius client to freeradius database
 		nv = nvp = strdup(nvram_safe_get("radius_serv_list"));
@@ -8779,13 +8853,23 @@ void radiusd_updateDB(void)
 				if ((vstrsep(b, ">", &cli_act, &cli_name, &cli_passwd, &cli_ip) != 4 ))
 					continue;
 				if(atoi(cli_act) == 1){
-					snprintf(tmpcmd, sizeof(tmpcmd), "sqlite3 /tmp/freeradius.db 'insert into nas(id,nasname,shortname,secret) values(NULL,\"%s\",\"%s\",\"%s\");'", cli_ip, cli_name, cli_passwd);
-			  	system(tmpcmd);
-
+					rrc = sqlite3_prepare_v2(rdb,
+						"INSERT INTO nas(id,nasname,shortname,secret) VALUES(NULL,?,?,?)",
+						-1, &rstmt, NULL);
+					if (rrc == SQLITE_OK) {
+						sqlite3_bind_text(rstmt, 1, cli_ip,     -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 2, cli_name,   -1, SQLITE_STATIC);
+						sqlite3_bind_text(rstmt, 3, cli_passwd, -1, SQLITE_STATIC);
+						sqlite3_step(rstmt);
+						sqlite3_finalize(rstmt);
+						rstmt = NULL;
+					}
 				}
 			}
 			free(nv);
 		}
+
+		sqlite3_close(rdb);
 
 #if 0
 		/* add group and radgroupreply for auth check */
@@ -10249,8 +10333,8 @@ void start_CP(void)
 
 			  nvram_set("cp_sessiontime", sessionTime);
 			  nvram_set("cp_awaytime", awayTime);
-			  nvram_set_int("cp_authtime", atoi(nvram_get("captive_portal_adv_idle_timeout")));
-			  nvram_set_int("cp_authtype", atoi(authType));
+			  nvram_set_int("cp_authtime", safe_atoi(nvram_get("captive_portal_adv_idle_timeout")));
+			  nvram_set_int("cp_authtype", safe_atoi(authType));
 
 			  if (strlen(UIPath) > 0)
 			      nvram_set("cp_external_UI", UIPath);
@@ -10259,7 +10343,7 @@ void start_CP(void)
 
 			  nvram_set("cp_uamallowed", UamAllowed);
 			  nvram_set("cp_Radius", RadiusOrNot);
-			  if(atoi(RadiusOrNot) == 1){
+			  if(safe_atoi(RadiusOrNot) == 1){
 			     nvram_set("cp_radius", RadiusIP);
 			     nvram_set("cp_radiusauthport", RadiusPort);
 			     nvram_set("cp_radiussecret", RadiusScrt);
@@ -10387,7 +10471,7 @@ void start_chilli(void)
 			  memset(htmlPath, 0, sizeof(htmlPath));
 			  memset(cssPath, 0, sizeof(cssPath));
 #if 0
-			  if (BYPASS_CP == atoi(typeIdx))
+			  if (BYPASS_CP == safe_atoi(typeIdx))
 			      sprintf(htmlPath, "%s",  BypassUI);
 			  else
 #endif
@@ -10406,13 +10490,13 @@ void start_chilli(void)
 				   k++;
 			   }
 			  nvram_set("brdName", BrandName);  //coovachilli added
-			  nvram_set_int("chilli_sessiontime", 60 * atoi(sessionTime));
-			  if (EXTERNAL_UI == atoi(UIType)){
+			  nvram_set_int("chilli_sessiontime", 60 * safe_atoi(sessionTime));
+			  if (EXTERNAL_UI == safe_atoi(UIType)){
 			      nvram_set("external_UI", UIPath);
 			  }else
 			      nvram_unset("external_UI");
 
-			  if (INTERNAL_UI == atoi(UIType)){
+			  if (INTERNAL_UI == safe_atoi(UIType)){
 			      sprintf(tmpCmd, "http://%s", BrandName);
 			      nvram_set("external_UI", tmpCmd);
 			      nvram_set("usbUIpath", UIPath);
@@ -10425,7 +10509,7 @@ void start_chilli(void)
 			      nvram_unset("usbUIpath");
 			  }
 
-			  if((NULL == enPass) || (0 == atoi(enPass))) nvram_set("captive_portal_passcode", "");
+			  if((NULL == enPass) || (0 == safe_atoi(enPass))) nvram_set("captive_portal_passcode", "");
 #ifndef RTCONFIG_COOVACHILLI
 			   DN2tmpfile(BrandName);
 #endif
@@ -13362,7 +13446,7 @@ again:
 		if(cmd[1] == NULL)
 			modem_unit = 0;
 		else
-			modem_unit = atoi(cmd[1]);
+			modem_unit = safe_atoi(cmd[1]);
 
 		snprintf(env_unit, 32, "unit=%d", modem_unit);
 		putenv(env_unit);
@@ -13521,11 +13605,11 @@ again:
 #endif
 
 		if(cmd[1] == NULL)	ate_upgrade_reboot = 1;
-		else			ate_upgrade_reboot = atoi(cmd[1]);
+		else			ate_upgrade_reboot = safe_atoi(cmd[1]);
 		if(cmd[2] == NULL)	ate_upgrade_reset = 0;
-		else			ate_upgrade_reset = atoi(cmd[2]);
+		else			ate_upgrade_reset = safe_atoi(cmd[2]);
 		if(cmd[3] == NULL)	ate_upgrade_bootnew = 0;
-		else			ate_upgrade_bootnew = atoi(cmd[3]);
+		else			ate_upgrade_bootnew = safe_atoi(cmd[3]);
 #if RTCONFIG_PIPEFW
 		nvram_set_int("ate_upgrade_reboot", ate_upgrade_reboot);
 		nvram_set_int("ate_upgrade_reset", ate_upgrade_reset);
@@ -15310,11 +15394,11 @@ _dprintf("multipath(%s): unit_now: (%d, %d, %s), unit_next: (%d, %d, %s).\n", mo
 		{
 			strncpy(ddr = buf, string, sizeof(buf));
 			cpu = strsep(&ddr, ",");
-			cpu_clock=atoi(cpu);
-			ddr_clock=atoi(ddr);
+			cpu_clock=safe_atoi(cpu);
+			ddr_clock=safe_atoi(ddr);
 		}
 		else
-			cpu_clock=atoi(string);
+			cpu_clock=safe_atoi(string);
 
 
 		for (i = 0; i < (sizeof(cpu_clock_table)/sizeof(cpu_clock_table[0])); i++)
@@ -15369,7 +15453,7 @@ check_ddr_done:
 	}
 	else if (strcmp(script, "wan_dns") == 0) {
 		if(cmd[1]) {
-			int wan_unit = atoi(cmd[1]);
+			int wan_unit = safe_atoi(cmd[1]);
 			char tmp[64], tmp2[64], prefix[sizeof("wanXXXXXXXXXX_")];
 
 			_dprintf("%s: wan_dns: %d.\n", __FUNCTION__, wan_unit);
@@ -15391,7 +15475,7 @@ check_ddr_done:
 #endif
 			if(action & RC_SERVICE_STOP)
 			{
-				stop_wan_if(atoi(cmd[1]));
+				stop_wan_if(safe_atoi(cmd[1]));
 #ifdef RTCONFIG_IPV6
 				if (restart_ipv6)
 					stop_lan_ipv6();
@@ -15409,15 +15493,15 @@ check_ddr_done:
 #endif
 #ifdef DSL_AC68U	//Andy Chiu, 2015/09/15.
 				//Check the vlan config of ethernet wan, reset the config by new vlan id.
-				check_wan_if(atoi(cmd[1]));
+				check_wan_if(safe_atoi(cmd[1]));
 
 #endif
 #ifdef RTCONFIG_MULTISERVICE_WAN
 #if defined(HND_ROUTER)
-				config_mswan(atoi(cmd[1]));
+				config_mswan(safe_atoi(cmd[1]));
 #endif
 #endif
-				start_wan_if(atoi(cmd[1]));
+				start_wan_if(safe_atoi(cmd[1]));
 #if defined(RTCONFIG_IPV6) && defined(RTCONFIG_DUALWAN)
 				restart_dnsmasq_ipv6();
 #endif
@@ -15430,7 +15514,7 @@ check_ddr_done:
 		if(cmd[1]) {
 			if(action & RC_SERVICE_STOP)
 			{
-				stop_wan_if(atoi(cmd[1]));
+				stop_wan_if(safe_atoi(cmd[1]));
 			}
 			if(action & RC_SERVICE_START)
 			{
@@ -15438,13 +15522,13 @@ check_ddr_done:
 				remove_dsl_autodet();
 #endif
 				dsl_wan_config(2);
-				start_wan_if(atoi(cmd[1]));
+				start_wan_if(safe_atoi(cmd[1]));
 			}
 		}
 	}
 	else if (strcmp(script, "dslwan_qis") == 0) {
 		if((action&RC_SERVICE_STOP) && (action & RC_SERVICE_START)) {
-			int unit = cmd[1] ? atoi(cmd[1]) : 0;
+			int unit = cmd[1] ? safe_atoi(cmd[1]) : 0;
 
 #ifdef RTCONFIG_DSL_REMOTE
 			remove_dsl_autodet();
@@ -15474,14 +15558,14 @@ check_ddr_done:
 #ifdef RTCONFIG_DSL_REMOTE
 			remove_dsl_autodet();
 #endif
-			stop_wan_if(atoi(cmd[1]));
+			stop_wan_if(safe_atoi(cmd[1]));
 #ifdef DSL_AX82U
 			config_stb_bridge();
 #else //for old qis
 			nvram_set("dslx_converted", "0");
 #endif
 			dsl_wan_config(2);
-			start_wan_if(atoi(cmd[1]));
+			start_wan_if(safe_atoi(cmd[1]));
 		}
 		if(action & RC_SERVICE_START) {
 			start_networkmap(0);
@@ -15556,7 +15640,7 @@ check_ddr_done:
 	else if (strcmp(script, "wan_line") == 0) {
 		_dprintf("%s: restart_wan_line: %s.\n", __FUNCTION__, cmd[1]);
 		if(cmd[1]) {
-			wan_unit = atoi(cmd[1]);
+			wan_unit = safe_atoi(cmd[1]);
 			char *current_ifname = get_wan_ifname(wan_unit);
 
 			wan_up(current_ifname);
@@ -15863,7 +15947,7 @@ check_ddr_done:
 
 		if(action&RC_SERVICE_STOP){
 			if(cmd[1])
-				stop_cloudsync(atoi(cmd[1]));
+				stop_cloudsync(safe_atoi(cmd[1]));
 			else
 				stop_cloudsync(-1);
 		}
@@ -16825,8 +16909,8 @@ check_ddr_done:
 #endif
 	else if (strcmp(script, "firewall") == 0)
 	{
-		int wan_unit = (count > 1) ? atoi(cmd[1]) : wan_primary_ifunit();
-		int lan_unit = (count > 2) ? atoi(cmd[2]) : 0;
+		int wan_unit = (count > 1) ? safe_atoi(cmd[1]) : wan_primary_ifunit();
+		int lan_unit = (count > 2) ? safe_atoi(cmd[2]) : 0;
 
 		nvram_set("restart_fwl", "1");
 		if(action & RC_SERVICE_START)
@@ -17143,7 +17227,7 @@ retry_wps_enr:
 		int pre_auth = nvram_match("x_Setting", "0") && !nvram_match("stop_preauth", "1");
 
 		if(cmd[1])
-			band = atoi(cmd[1]);
+			band = safe_atoi(cmd[1]);
 
 		_dprintf("%s wpasupp_qis..pre_auth:%d, wl%d, cli:%d(%d/%d), reload_wait:%d\n", __func__, pre_auth, band, client_mode, dpsta_mode(), dpsr_mode(), reload_wait);
 
@@ -17228,7 +17312,7 @@ retry_wps_enr:
 		int reload_wait = nvram_get_int("reload_wait")?:5;
 
 		if(cmd[1])
-			band = atoi(cmd[1]);
+			band = safe_atoi(cmd[1]);
 
 		_dprintf("%s wpasupp.. wl%d, cli:%d, reload_wait:%d\n", __func__, band, client_mode, reload_wait);
 
@@ -17407,9 +17491,9 @@ retry_wps_enr:
 #endif
 	else if (strcmp(script, "wlcmode")==0)
 	{
-		if(cmd[1]&& (atoi(cmd[1]) != nvram_get_int("wlc_mode"))) {
-			nvram_set_int("wlc_mode", atoi(cmd[1]));
-			if(nvram_match("lan_proto", "dhcp") && atoi(cmd[1])==0) {
+		if(cmd[1]&& (safe_atoi(cmd[1]) != nvram_get_int("wlc_mode"))) {
+			nvram_set_int("wlc_mode", safe_atoi(cmd[1]));
+			if(nvram_match("lan_proto", "dhcp") && safe_atoi(cmd[1])==0) {
 				nvram_set("lan_ipaddr", nvram_default_get("lan_ipaddr"));
 			}
 #if defined(RTCONFIG_QCA_LBD)
@@ -17524,12 +17608,12 @@ retry_wps_enr:
 
 #ifdef RTCONFIG_OPENVPN
 	else if (strncmp(script, "vpnclient", 9) == 0) {
-		if (action & RC_SERVICE_STOP) stop_ovpn_client(atoi(&script[9]));
-		if (action & RC_SERVICE_START) start_ovpn_client(atoi(&script[9]));
+		if (action & RC_SERVICE_STOP) stop_ovpn_client(safe_atoi(&script[9]));
+		if (action & RC_SERVICE_START) start_ovpn_client(safe_atoi(&script[9]));
 	}
 	else if (strncmp(script, "vpnserver" ,9) == 0) {
-		if (action & RC_SERVICE_STOP) stop_ovpn_server(atoi(&script[9]));
-		if (action & RC_SERVICE_START) start_ovpn_server(atoi(&script[9]));
+		if (action & RC_SERVICE_STOP) stop_ovpn_server(safe_atoi(&script[9]));
+		if (action & RC_SERVICE_START) start_ovpn_server(safe_atoi(&script[9]));
 	}
 #endif
 #if defined(RTCONFIG_PPTPD) || defined(RTCONFIG_ACCEL_PPTPD)
@@ -17726,15 +17810,13 @@ retry_wps_enr:
 					if (vstrsep(b, ">", &desc, &proto, &server, &username, &passwd, &active, &vpnc_idx, &region, &conntype) < 9)
 						continue;
 
-					if (server && (unit = atoi(server)) != openvpnc_unit)
+					if (server && (unit = safe_atoi(server)) != openvpnc_unit)
 						continue;
 
 					if (is_tpvpn_configured(TPVPN_HMA, region, conntype, unit))
 						start_ovpn_client(unit);
 					else {
-						snprintf(cmd, sizeof(cmd), "hmavpn setconf '%s' '%s' %d &"
-							, region, conntype, unit);
-						system(cmd);
+						safe_fork_do_system("hmavpn setconf \"%s\" \"%s\" %d", region, conntype, unit);
 					}
 					break;
 				}
@@ -17795,7 +17877,7 @@ retry_wps_enr:
 _dprintf("test 1. usbreset_active=%s, usbreset_num=%s.\n", usbreset_active, usbreset_num);
 
 		if(strlen(usbreset_num) > 0 && strlen(usbreset_active) > 0 && strcmp(usbreset_active, "0")){
-			reset_num = atoi(usbreset_num);
+			reset_num = safe_atoi(usbreset_num);
 			if(reset_num < MAX_USBRESET_NUM){
 				stop_usb_program(1);
 
@@ -17919,7 +18001,7 @@ _dprintf("test 2. turn off the USB power during %d seconds.\n", reset_seconds[re
 #ifdef RTCONFIG_GETREALIP
 	else if(!strcmp(script, "getrealip")){
 		char tmp[128], prefix[] = "wlXXXXXXXXXX_";
-		wan_unit = atoi(cmd[1]);
+		wan_unit = safe_atoi(cmd[1]);
 		char *getip[] = {"getrealip.sh", NULL};
 		pid_t pid;
 
@@ -18033,7 +18115,7 @@ start_write_smb_conf();
 		memset(file_path, '\0', sizeof(char) * SZ_128BUF);
 
 		sprintf(mode, "%s", nvram_safe_get("ca_manage_mode"));
-		switch (atoi(mode)) {
+		switch (safe_atoi(mode)) {
                     case CA_MANUAL_GEN :
                         idx = rc_ipsec_ca_gen();
                         rc_ipsec_pki_gen_exec(idx);
@@ -18043,7 +18125,7 @@ start_write_smb_conf();
                         sprintf(upload_type, "%s",
                             nvram_safe_get("ca_manage_upload_type"));
                         FILE *fp;
-                        switch (atoi(upload_type)) {
+                        switch (safe_atoi(upload_type)) {
                             case CERT_PRIVATEKEY :
                                 sprintf(filename, "%s",
                                       nvram_safe_get("ca_manage_file_name_ca"));
@@ -18184,19 +18266,19 @@ start_write_smb_conf();
 	}
 	else if (strcmp(script, "v6plusd") == 0)
 	{
-		int unit = (cmd[1]) ? atoi(cmd[1]) : wan_primary_ifunit();
+		int unit = (cmd[1]) ? safe_atoi(cmd[1]) : wan_primary_ifunit();
 		if(action & RC_SERVICE_STOP) stop_v6plusd(unit);
 		if(action & RC_SERVICE_START) start_v6plusd(unit);
 	}
 	else if (strcmp(script, "ocnvcd") == 0)
 	{
-		int unit = (cmd[1]) ? atoi(cmd[1]) : wan_primary_ifunit();
+		int unit = (cmd[1]) ? safe_atoi(cmd[1]) : wan_primary_ifunit();
 		if(action & RC_SERVICE_STOP) stop_ocnvcd(unit);
 		if(action & RC_SERVICE_START) start_ocnvcd(unit);
 	}
 	else if (strcmp(script, "s46reset") == 0)
 	{
-		int unit = (cmd[1]) ? atoi(cmd[1]) : wan_primary_ifunit();
+		int unit = (cmd[1]) ? safe_atoi(cmd[1]) : wan_primary_ifunit();
 		s46reset(unit);
 	}
 #endif
@@ -18434,6 +18516,7 @@ start_write_smb_conf();
 	else if (strcmp(script, "clean_web_history") == 0)
 	{
 		remove("/jffs/.sys/WebHistory/WebHistory.db");
+		remove("/jffs/.sys/WebHistory/WebHistory.db-journal");
 	}
 	else if (strcmp(script, "clean_traffic_analyzer") == 0)
 	{
@@ -18551,7 +18634,7 @@ start_write_smb_conf();
 #endif
 	else if (strcmp(script, "jffs2") == 0)
 	{
-		int stop = (count > 1) ? atoi(cmd[1]) : 1;
+		int stop = (count > 1) ? safe_atoi(cmd[1]) : 1;
 		dbg("stop: %d\n", stop);
 		if (action & RC_SERVICE_STOP) stop_jffs2(stop);
 	}
@@ -18584,7 +18667,7 @@ start_write_smb_conf();
 #ifdef RTCONFIG_WIREGUARD
 	else if (strcmp(script, "wgs") == 0) {
 		if (cmd[1]) {
-			int unit = atoi(cmd[1]);
+			int unit = safe_atoi(cmd[1]);
 			if (action & RC_SERVICE_STOP) stop_wgs(unit);
 			if (action & RC_SERVICE_START) start_wgs(unit);
 		}
@@ -18596,12 +18679,12 @@ start_write_smb_conf();
 	else if (strcmp(script, "wgsc") == 0) {
 		if (cmd[1]) {
 			if (cmd[2]) {
-				int s_unit = atoi(cmd[1]);
-				int c_unit = atoi(cmd[2]);
+				int s_unit = safe_atoi(cmd[1]);
+				int c_unit = safe_atoi(cmd[2]);
 				update_wgs_client(s_unit, c_unit);
 			}
 			else {
-				int c_unit = atoi(cmd[1]);
+				int c_unit = safe_atoi(cmd[1]);
 				update_wgs_client(1, c_unit);
 			}
 		}
@@ -18612,7 +18695,7 @@ start_write_smb_conf();
 	}
 	else if (strcmp(script, "wgc") == 0) {
 		if (cmd[1]) {
-			int unit = atoi(cmd[1]);
+			int unit = safe_atoi(cmd[1]);
 			if (action & RC_SERVICE_STOP) stop_wgc(unit);
 			if (action & RC_SERVICE_START) start_wgc(unit);
 		}
@@ -18683,7 +18766,7 @@ start_write_smb_conf();
 	else if (strcmp(script, "ds_switch") == 0)
 	{
 		if (cmd[1])
-			handle_ds_switch(atoi(cmd[1]));	/* 1: parent, 2: child */
+			handle_ds_switch(safe_atoi(cmd[1]));	/* 1: parent, 2: child */
 		else
 			handle_ds_switch(0);
 	}
@@ -22581,7 +22664,7 @@ int hwdog_main(int argc, char **argv)
 	int flag;
 
 	if ((argc >= 2) && (strcmp(argv[1], "stop")!=0))
-		delay_start = atoi(argv[1]);
+		delay_start = safe_atoi(argv[1]);
 
 	if (delay_start)
 		uptime_wait(delay_start);

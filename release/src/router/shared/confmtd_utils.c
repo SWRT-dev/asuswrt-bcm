@@ -367,7 +367,7 @@ dm_register_app_restart_info(int pid, int argc, char **argv,
 	dir = opendir("/tmp/dm");
 	if (!dir) {
 		printf("dm directory may not exist\n");
-		if (mkdir("/tmp/dm", 0777)) {
+		if (mkdir("/tmp/dm", 0750)) {
 			printf("Unable to create dm directory\n");
 			return;
 		}

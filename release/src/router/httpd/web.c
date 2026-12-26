@@ -400,9 +400,21 @@ static int nvram_check_and_set_for_prefix(char *name, char *tmp, char *value);
 
 extern int app_auth(char *authinfo, char *authpass);
 
+#ifdef RTCONFIG_SURFSHARK
+extern void do_surfshark_login_cgi(char *url, FILE *stream);
+extern void do_surfshark_2fa_cgi(char *url, FILE *stream);
+#endif
+
 extern void do_get_nonce_cgi(char *url, FILE *stream);
-extern void do_register_app_cnonce_cgi(char *url, FILE *stream);
 extern int validate_httpd_auth_v2(char *authorization_t, char *id, char *cnonce);
+
+#if defined(RTCONFIG_ASD) || defined(RTCONFIG_AHS)
+extern void do_set_security_update_cgi(char *url, FILE *stream);
+extern void do_get_security_update_cgi(char *url, FILE *stream);
+#endif
+
+extern void do_set_ASUS_privacy_policy_cgi(char *url, FILE *stream);
+extern void do_get_ASUS_privacy_policy_cgi(char *url, FILE *stream);
 
 /*
 #define csprintf(fmt, args...) do{\
@@ -980,64 +992,6 @@ void sys_script(char *name)
 		eval(scmd);
      }
      else system(scmd);
-}
-
-void websScan(char_t *str)
-{
-	unsigned int i, flag;
-	char_t *v1, *v2, *v3, *sp=NULL;
-	char_t groupid[64];
-	char_t value[MAX_LINE_SIZE];
-	char_t name[MAX_LINE_SIZE];
-
-	v1 = strchr(str, '?');
-
-	i = 0;
-	flag = 0;
-
-	while (v1!=NULL)
-	{
-	    v2 = strchr(v1+1, '=');
-	    v3 = strchr(v1+1, '&');
-
-// 2008.08 magic {
-		if (v2 == NULL)
-			break;
-// 2008.08 magic }
-
-	    if (v3!=NULL)
-	    {
-	       strncpy(value, v2+1, v3-v2-1);
-	       value[v3-v2-1] = 0;
-	    }
-	    else
-	    {
-	       strlcpy(value, v2+1, sizeof(value));
-	    }
-
-	    strncpy(name, v1+1, v2-v1-1);
-	    name[v2-v1-1] = 0;
-	    /*printf("Value: %s %s\n", name, value);*/
-
-	    if (v2 != NULL && ((sp = strchr(v1+1, ' ')) == NULL || (sp > v2)))
-	    {
-	       if (flag && strncmp(v1+1, groupid, strlen(groupid))==0)
-	       {
-		   delMap[i] = atoi(value);
-		   /*printf("Del Scan : %x\n", delMap[i]);*/
-		   if (delMap[i]==-1)  break;
-		   i++;
-	       }
-	       else if (strncmp(v1+1,"group_id", 8)==0)
-	       {
-		   snprintf(groupid, sizeof(groupid), "%s_s", value);
-		   flag = 1;
-	       }
-	    }
-	    v1 = strchr(v1+1, '&');
-	}
-	delMap[i] = -1;
-	return;
 }
 
 
@@ -1808,6 +1762,7 @@ ej_nvram_char_to_ascii(int eid, webs_t wp, int argc, char_t **argv)
 	char *sid, *name;
 	char tmp[MAX_LINE_SIZE], name_tmp[50] = {0};
 	char *buf = tmp, *str;
+	int heap = 0;
 	int ret;
 #if defined(RTCONFIG_NVRAM_ENCRYPT)
 	char dec_passwd[CKN_STR8192] = {0};
@@ -1842,6 +1797,7 @@ ej_nvram_char_to_ascii(int eid, webs_t wp, int argc, char_t **argv)
 			csprintf("No memory.\n");
 			return 0;
 		}
+		heap = 1;
 	}
 
 #ifdef RTCONFIG_UTF8_SSID
@@ -1851,7 +1807,7 @@ ej_nvram_char_to_ascii(int eid, webs_t wp, int argc, char_t **argv)
 #endif
 	ret = websWrite(wp, "%s", buf);
 
-	if (buf != tmp)
+	if (heap)
 		free(buf);
 
 	return ret;
@@ -2283,15 +2239,15 @@ ej_uptime(int eid, webs_t wp, int argc, char_t **argv)
 {
 
 //	FILE *fp;
-	char buf[MAX_LINE_SIZE];
-	char bufx[MAX_LINE_SIZE];
+	char buf[MAX_LINE_SIZE] = {0};
+	char bufx[MAX_LINE_SIZE] = {0};
 //	unsigned long uptime;
 	int ret;
 	char *str = file2str("/proc/uptime");
 	time_t tm;
 
 	time(&tm);
-	snprintf(buf, sizeof(buf), rfctime(&tm));
+	rfctime(&tm, buf, sizeof(buf));
 
 	if (str) {
 		unsigned int up = atoi(str);
@@ -2526,7 +2482,7 @@ ej_dump(int eid, webs_t wp, int argc, char_t **argv)
 				, nvram_safe_get("dsllog_fwver")
 				, nvram_safe_get("fb_comment")
 				);
-			ret += websWrite(wp, buf);
+			ret += websWrite(wp, "%s", buf);
 		}
 	}
 #else /* RTCONFIG_DSL */
@@ -2568,7 +2524,7 @@ ej_dump(int eid, webs_t wp, int argc, char_t **argv)
 				, nvram_safe_get("firmver"), nvram_safe_get("buildno"), nvram_safe_get("extendno")
 				, nvram_safe_get("fb_comment")
 				);
-			ret += websWrite(wp, buf);
+			ret += websWrite(wp, "%s", buf);
 		}
 	}
 #endif /* RTCONFIG_DSL */
@@ -2642,6 +2598,12 @@ ej_dump(int eid, webs_t wp, int argc, char_t **argv)
 		}
 	}
 #endif
+	else if(!strcmp(file, "security_recored.log")){
+		snprintf(filename, sizeof(filename), "/jffs/%s-1", file);
+		ret += dump_file(wp, filename);
+		snprintf(filename, sizeof(filename), "/jffs/%s", file);
+		ret += dump_file(wp, filename);
+	}
 	else {
 		snprintf(filename, sizeof(filename), "/tmp/%s", file);
 		ret += dump_file(wp, filename);
@@ -3290,7 +3252,7 @@ static void do_html_post_and_get(char *url, FILE *stream, int len, char *boundar
 	}
 	else if (strlen(post_buf) > 0)
 		snprintf(post_buf_backup, sizeof(post_buf_backup), "?%s", post_buf);
-	//websScan(post_buf_backup);
+
 	init_cgi(post_buf);
 }
 
@@ -3315,7 +3277,7 @@ static void do_html_get(char *url, int len, char *boundary){
 		snprintf(post_buf_backup, sizeof(post_buf_backup), "?%s", query);
 		snprintf(post_buf, sizeof(post_buf), "%s", post_buf_backup+1);
 	}
-	//websScan(post_buf_backup);
+
 	init_cgi(post_buf);
 }
 
@@ -3721,15 +3683,16 @@ static void convert_mswan_wans_settings(const char *new_wans_dualwan)
 #define NVRAM_MODIFIED_DUALWAN_REMOVEUSB	128	/* ex: {wan, usb}  =>  {wan, none} */
 
 #ifdef RTCONFIG_CFGSYNC
-int validate_instance(webs_t wp, char *name, json_object *root, json_object *cfg_root)
+int validate_instance(webs_t wp, char *name, json_object *root, json_object *cfg_root, json_object *activity_obj)
 #else
-int validate_instance(webs_t wp, char *name, json_object *root)
+int validate_instance(webs_t wp, char *name, json_object *root, json_object *activity_obj)
 #endif
 {
 	char prefix[32], word[100], tmp[100], *next, *value;
 	char prefix1[32], word1[100], *next1;
 	int i=0; /*, j=0;*/
 	int found = 0;
+	int nvram_check_ret = 0;
 #ifdef RTCONFIG_MULTICAST_IPTV
 	int unit = -1;
 #endif
@@ -3771,9 +3734,11 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 						if(strstr(name, "maclist") && check_cmd_injection_blacklist(value))
 							continue;
 
-						nvram_check_and_set_for_prefix(name, tmp, value);
+						nvram_check_ret = nvram_check_and_set_for_prefix(name, tmp, value);
 						//nvram_set(tmp, value);
-						found = NVRAM_MODIFIED_BIT|NVRAM_MODIFIED_WL_BIT;
+						if(nvram_check_ret == 2 || nvram_check_ret == 0){
+							found = NVRAM_MODIFIED_BIT|NVRAM_MODIFIED_WL_BIT;
+						}
 					}
 					memmove(tmp + 3, tmp + 5, strlen(tmp + 5) + 1);
 					if(value)cprintf("%s:%d find %s value=%s\n",__FUNCTION__,__LINE__, tmp,value);
@@ -3790,6 +3755,9 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 #endif
 				if(strstr(name, "maclist") && check_cmd_injection_blacklist(value))
 					continue;
+
+				/* log wlx nvram */
+				nvram_modify_log(tmp, nvram_safe_get(tmp), value, activity_obj);
 
 				nvram_check_and_set_for_prefix(name, tmp, value);
 #if defined(RTCONFIG_NOTIFICATION_CENTER)
@@ -4182,6 +4150,8 @@ int validate_apply(webs_t wp, json_object *root)
 #endif
 
 	action_script = check_xss_blacklist(action_script, 0) ? "" : action_script;
+	json_object *activity_obj = json_object_new_object();
+	char *skip_modify_flag = safe_get_cgi_json("skip_modify_flag",root);
 
 	/* go through each nvram value */
 	for (t = router_defaults; t->name; t++)
@@ -4192,9 +4162,9 @@ int validate_apply(webs_t wp, json_object *root)
 
 		if(!value || (!strncmp(name, "wan_", 4) && (nvram_match("switch_wantag", "movistar") || nvram_match("switch_wantag", "starhub")))) {
 #ifdef RTCONFIG_CFGSYNC
-			if((ret=validate_instance(wp, name,root, cfg_root)))
+			if((ret=validate_instance(wp, name,root, cfg_root, activity_obj)))
 #else 
-			if((ret=validate_instance(wp, name,root)))
+			if((ret=validate_instance(wp, name,root, activity_obj)))
 #endif
 			{
 				if(ret&NVRAM_MODIFIED_BIT) nvram_modified = 1;
@@ -4277,6 +4247,9 @@ int validate_apply(webs_t wp, json_object *root)
 #endif
 					if(strstr(name, "maclist") && check_cmd_injection_blacklist(value))
 						continue;
+
+					/* log wl with unit */
+					nvram_modify_log(tmp, nvram_safe_get(tmp), value, activity_obj);
 
 					nvram_set(tmp, value);
 #if defined(RTCONFIG_NOTIFICATION_CENTER)
@@ -4646,6 +4619,11 @@ int validate_apply(webs_t wp, json_object *root)
 					dbg("validate %s=%s is illegal\n", name, value);
 					continue;
 				}
+				if(!check_apply_nvram_lan_only(name))
+					continue;
+
+				/* log no prefix nvram */
+				nvram_modify_log(name, nvram_safe_get(name), value, activity_obj);
 #ifdef RTCONFIG_CFGSYNC
 				save_changed_param(cfg_root, name);
 #endif                           
@@ -4733,7 +4711,7 @@ int validate_apply(webs_t wp, json_object *root)
 					char timebuf[100];
 
 					now = time( (time_t*) 0 );
-					strlcpy(timebuf, rfctime(&now), sizeof(timebuf));
+					rfctime(&now, timebuf, sizeof(timebuf));
 					nvram_set("TM_EULA_time", timebuf);
 				}
 
@@ -4801,7 +4779,7 @@ int validate_apply(webs_t wp, json_object *root)
 	nvram_modified |= wans_dualwan_usb;
 	//_dprintf("validate_apply: nvram_modified = %X\n", nvram_modified);
 #endif
-	if(nvram_modified)
+	if(nvram_modified && strcmp(skip_modify_flag, "1") != 0)
 	{
 #ifdef RTCONFIG_TR069
 		if(pids("tr069")) {
@@ -4901,6 +4879,11 @@ int validate_apply(webs_t wp, json_object *root)
 
 		httpd_nvram_commit();
 	}
+
+	handle_nvram_modify_log(activity_obj);
+
+	if(activity_obj)
+		json_object_put(activity_obj);
 
 #ifdef RTCONFIG_CFGSYNC
         json_object_put(cfg_root);
@@ -9131,7 +9114,6 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 	P_CM_CLIENT_TABLE p_client_tbl;
 	void *shared_client_info=(void *) 0;
 	int i = 0;
-	int j = 0;
 	char ip_buf[16] = {0};
 	char alias_buf[33] = {0};
 	char rmac_buf[32] = {0};
@@ -9145,8 +9127,6 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 	char model_name_buf[33] = {0};
 	char fwver_buf[33] = {0};
 	char newfwver_buf[33] = {0};
-	struct json_object *allBrMacListObj = NULL;
-	struct json_object *macEntryObj = NULL;
 	int online = 0;
 	struct json_object *amas_client_attr = NULL;
 
@@ -9165,13 +9145,8 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 		return 0;
 	}
 
-	allBrMacListObj = json_object_from_file(MAC_LIST_JSON_FILE);
-
 	p_client_tbl = (P_CM_CLIENT_TABLE)shared_client_info;
 	for(i = 0; i < p_client_tbl->count; i++) {
-		char macList[1024] = {0};
-		char *p = NULL;
-
 		memset(alias_buf, 0, sizeof(alias_buf));
 		memset(ip_buf, 0, sizeof(ip_buf));
 		memset(rmac_buf, 0, sizeof(rmac_buf));
@@ -9236,26 +9211,6 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 		/* new firmware version */
 		snprintf(newfwver_buf, sizeof(newfwver_buf), "%s", p_client_tbl->newFwVer[i]);
 
-		if (allBrMacListObj) {
-			json_object_object_get_ex(allBrMacListObj, rmac_buf, &macEntryObj);
-			if (macEntryObj) {
-				int macEntryLen = json_object_array_length(macEntryObj);
-
-				if (macEntryLen) {
-					memset(macList, 0, sizeof(macList));
-					p = macList;
-					p += snprintf(p, sizeof(macList), "[");
-					for (j = 0; j < macEntryLen; j++) {
-						struct json_object *entry = json_object_array_get_idx(macEntryObj, j);
-						if (j) p += snprintf(p, sizeof(macList), ",");
-						p += snprintf(p, sizeof(macList), "\"%s\"", json_object_get_string(entry));
-					}
-					p += snprintf(p, sizeof(macList), "]");
-				}
-			}
-		}
-
-
 		if (i == 0)	/* DUT info */
 			online = 1;
 		else
@@ -9271,7 +9226,6 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 		json_object_object_add(amas_client_attr, "ap2g", json_object_new_string((strcmp(ap2g_buf, "00:00:00:00:00:00")) ? ap2g_buf : ""));
 		json_object_object_add(amas_client_attr, "ap5g", json_object_new_string((strcmp(ap5g_buf, "00:00:00:00:00:00")) ? ap5g_buf : ""));
 		json_object_object_add(amas_client_attr, "ap5g1", json_object_new_string((strcmp(ap5g1_buf, "00:00:00:00:00:00")) ? ap5g1_buf : ""));
-		json_object_object_add(amas_client_attr, "wired_mac", json_object_new_string((strlen(macList)) ? macList : "[]"));
 		json_object_object_add(amas_client_attr, "pap2g", json_object_new_string((strlen(pap2g_buf)) ? pap2g_buf : ""));
 		json_object_object_add(amas_client_attr, "rssi2g", json_object_new_string((strlen(rssi2g_buf)) ? rssi2g_buf : ""));
 		json_object_object_add(amas_client_attr, "pap5g", json_object_new_string((strlen(pap5g_buf)) ? pap5g_buf : ""));
@@ -9284,9 +9238,6 @@ int get_amas_info(struct json_object *json_object_ptr) { //get cap and re info
 	}
 
 	shmdt(shared_client_info);
-
-	if (allBrMacListObj)
-		json_object_put(allBrMacListObj);
 
 	file_unlock(lock);
 
@@ -9866,63 +9817,6 @@ static int get_client_bind_info(char *client_mac, char *node_mac, int node_mac_s
 #endif
 #endif
 
-
-static int get_wireless_client_info(char *mac, char *wireless, size_t wireless_len)
-{
-
-	// _dprintf("get_wireless_client_info mac = %s, wireless = %s\n", mac, wireless);
-
-	int status = -1;
-	int conn_ts = 0;
-
-	json_object *wClietListObj = NULL;
-	json_object *brMacObj = NULL;
-	json_object *wlObj = NULL;
-	json_object *tsObj = NULL;
-
-	if(check_if_file_exist(NMP_CL_JSON_FILE))
-	{
-		wClietListObj = json_object_from_file(NMP_CL_JSON_FILE);
-	} else {
-		_dprintf("file not exist >> %s\n", NMP_CL_JSON_FILE);
-	}
-
-	if (wClietListObj) {
-
-		char cap_mac[18] = {0};
-		snprintf(cap_mac, sizeof(cap_mac), "%s", get_lan_hwaddr());
-		// _dprintf("cap_mac = %s\n", cap_mac);
-
-		json_object_object_foreach(wClietListObj, key, val) {
-
-			brMacObj = val;
-
-			// _dprintf("mac key = %s, brMacObj = %s\n", key, json_object_get_string(brMacObj));
-
-			if(strcmp(key, mac) == 0) {
-
-				json_object_object_get_ex(brMacObj, "is_wireless", &wlObj);
-				json_object_object_get_ex(brMacObj, "conn_ts", &tsObj);
-				if(wlObj && tsObj) {
-					snprintf(wireless, wireless_len, "%s", json_object_get_string(wlObj));
-					conn_ts = json_object_get_int(tsObj);
-
-					if(memcmp(wireless, "0", 1)) {
-						status = 1;
-						_dprintf("mac = %s, get wireless = %s, conn_ts = %d\n", mac, wireless, conn_ts);
-					}
-				} else {
-					snprintf(wireless, wireless_len, "%s", "0");
-					conn_ts = 0;
-				}
-				break;
-			}
-		}
-		json_object_put(wClietListObj);
-	}
-
-	return status;
-}
 
 //2016.09 Rawny add for new networkmap
 //static int get_client_detail_info(int eid, webs_t wp, int argc, char_t **argv, key_t shmkey, char *maclist_buf){
@@ -12311,7 +12205,7 @@ ftpServerTree_cgi(webs_t wp, char_t *urlPrefix, char_t *webDir, int arg,
 		return 0;
 	}
 	else
-		websWrite(wp,buf);
+		websWrite(wp,"%s",buf);
 
 	return 0;
 }
@@ -12843,6 +12737,7 @@ apply_cgi(webs_t wp, char_t *urlPrefix, char_t *webDir, int arg,
 #ifdef RTCONFIG_LANTIQ
 	wave_app_flag=0;
 #endif
+	char *temp_ip_str = NULL;
 
 	struct json_object *root = json_object_new_object();
 
@@ -13066,10 +12961,6 @@ apply_cgi(webs_t wp, char_t *urlPrefix, char_t *webDir, int arg,
 			sys_script("syscmd.sh");
 
 		}
-		else if(!strcmp(current_url, "Main_AdmStatus_Content.asp"))
-		{
-			system_cmd_test(system_cmd, SystemCmd, sizeof(SystemCmd));
-		}
 		else{
 			_dprintf("[httpd] Invalid SystemCmd!\n");
 			strlcpy(SystemCmd, "", sizeof(SystemCmd));
@@ -13078,6 +12969,10 @@ apply_cgi(webs_t wp, char_t *urlPrefix, char_t *webDir, int arg,
 	}
 	else if (!strcmp(action_mode," Clear "))
 	{
+		struct in_addr temp_ip_addr;
+		temp_ip_addr.s_addr = login_ip_tmp;
+		temp_ip_str = inet_ntoa(temp_ip_addr);
+		SECURITY_LOG("[LOG]:clear (%s)\n", temp_ip_str);
 		unlink(get_syslog_fname(1));
 		unlink(get_syslog_fname(0));
 		websRedirect(wp, current_url);
@@ -14050,10 +13945,12 @@ wps_finish:
 			event_id = EID_HTTPD_SELF_OPTIMIZE;
 #endif
 
-		snprintf(event_msg, sizeof(event_msg), HTTPD_SLAVE_MSG, event_id, slave_mac);
-
-		if (strlen(event_msg))
+		if ((slave_mac && isValidMacAddress(slave_mac)) || (event_id == EID_HTTPD_RESET_DEFAULT && strlen(slave_mac) == 0)) {
+			snprintf(event_msg, sizeof(event_msg), HTTPD_SLAVE_MSG, event_id, slave_mac);
 			send_cfgmnt_event(event_msg);
+		} else {
+			HTTPD_DBG("invalid slave_mac\n");
+		}
 	}
 	else if (!strcmp(action_mode, "start_wps_registrar")) {
 		char event_msg[64] = {0};
@@ -14071,39 +13968,52 @@ wps_finish:
 		char *re_mac = get_cgi_json("re_mac", root);
 		char *new_re_mac = get_cgi_json("new_re_mac", root);
 
-		if (!re_mac && !new_re_mac)
+		if (!re_mac && !new_re_mac) {
 			snprintf(event_msg, sizeof(event_msg), HTTPD_OB_AVAILABLE_MSG,
 				EID_HTTPD_ONBOARDING, OB_TYPE_AVAILABLE);
-		else if (re_mac && new_re_mac)
-			snprintf(event_msg, sizeof(event_msg), HTTPD_OB_LOCK_MSG,
-				EID_HTTPD_ONBOARDING, OB_TYPE_LOCKED, re_mac, new_re_mac);
+		} else if (re_mac && new_re_mac) {
+			if (isValidMacAddress(re_mac) && isValidMacAddress(new_re_mac)) {
+				snprintf(event_msg, sizeof(event_msg), HTTPD_OB_LOCK_MSG,
+					EID_HTTPD_ONBOARDING, OB_TYPE_LOCKED, re_mac, new_re_mac);
+			} else {
+				HTTPD_DBG("invalid mac input\n");
+			}
+		}
 
 		if (strlen(event_msg))
 			send_cfgmnt_event(event_msg);
 	}
-        else if (!strcmp(action_mode, "ob_selection")) {
+	else if (!strcmp(action_mode, "ob_selection")) {
 		char event_msg[128] = {0};
 		char *new_re_mac = get_cgi_json("new_re_mac", root);
 		char *ob_path = get_cgi_json("ob_path", root);
 
-		snprintf(event_msg, sizeof(event_msg), HTTPD_OB_SELECTION_MSG,
-			EID_HTTPD_ONBOARDING, OB_TYPE_AVAILABLE, new_re_mac ? : "",
-			ob_path ? atoi(ob_path) : 0);
+		if (new_re_mac && !isValidMacAddress(new_re_mac)) {
+			HTTPD_DBG("invalid new_re_mac\n");
+		} else {
+			snprintf(event_msg, sizeof(event_msg), HTTPD_OB_SELECTION_MSG,
+				EID_HTTPD_ONBOARDING, OB_TYPE_AVAILABLE, new_re_mac ? : "",
+				ob_path ? (int)strtol(ob_path, NULL, 10) : 0);
 
-		if (strlen(event_msg))
-			send_cfgmnt_event(event_msg);
-        }
+			if (strlen(event_msg))
+				send_cfgmnt_event(event_msg);
+		}
+	}
 	else if (!strcmp(action_mode, "config_changed")) {
 		char event_msg[4096] = {0};
 		char *re_mac = get_cgi_json("re_mac", root);
 		char *config = get_cgi_json("config", root);
 		if (re_mac && config) {
-			snprintf(event_msg, sizeof(event_msg), HTTPD_CONFIG_CHANGED_MSG,
-				EID_HTTPD_CONFIG_CHANGED, re_mac, config);
-			send_cfgmnt_event(event_msg);
+			if (!isValidMacAddress(re_mac)) {
+				HTTPD_DBG("invalid re_mac\n");
+			} else {
+				snprintf(event_msg, sizeof(event_msg), HTTPD_CONFIG_CHANGED_MSG,
+					EID_HTTPD_CONFIG_CHANGED, re_mac, config);
+				send_cfgmnt_event(event_msg);
+			}
+		} else {
+			HTTPD_DBG("re_mac or config invalid");
 		}
-		else
-			_dprintf("re_mac or config invalid");
 	}
 	else if (!strcmp(action_mode, "rbk_fw")) {
 		char *model = get_cgi_json("model", root);
@@ -14136,7 +14046,7 @@ wps_finish:
 		!strcmp(action_mode, "re_reconnect") ||
 		!strcmp(action_mode, "force_roaming")
 	) {
-		char event_msg[1024] = {0}, mac_list[512] = {0}, data[1024] = {0};
+		char event_msg[2048] = {0}, mac_list[1024] = {0}, data[512] = {0};
 		char *dev_list = get_cgi_json("device_list", root);
 		char *client_mac = get_cgi_json("client_mac", root);
 		char *block_time = get_cgi_json("block_time", root);
@@ -14144,12 +14054,18 @@ wps_finish:
 		char *nv, *nvp, *b;
 		int first = 1, event_id = 0;
 		char value[128];
+		int invalid_dev_mac = 0;
 
 		strlcat(mac_list, "[", sizeof(mac_list));
 		if (dev_list) {
 			nv = nvp = strdup(dev_list);
 			if (nv && (strlen(nv) > 0)) {
 				while ((b = strsep(&nvp, ",")) != NULL) {
+					if (!isValidMacAddress(b)) {
+						HTTPD_DBG("invalid dev\n");
+						invalid_dev_mac = 1;
+						break;
+					}
 					if (first)
 						first = 0;
 					else
@@ -14163,43 +14079,55 @@ wps_finish:
 		}
 		strlcat(mac_list, "]", sizeof(mac_list));
 
-		if (!strcmp(action_mode, "device_reboot")) {
-			event_id = EID_HTTPD_REBOOT;
-		} else if (!strcmp(action_mode, "re_reconnect")) {
-			event_id = EID_HTTPD_RE_RECONNECT;
-		} else if (!strcmp(action_mode, "force_roaming")) {
-			if (client_mac) {
-				event_id = EID_HTTPD_FORCE_ROAMING;
-				strlcat(data, "{", sizeof(data));
-				memset(value, 0, sizeof(value));
-				snprintf(value, sizeof(value), "\"%s\":\"%s\"", STA, client_mac);
-				strlcat(data, value, sizeof(data));
-				if (block_time) {
+		if (invalid_dev_mac) {
+			HTTPD_DBG("abort due to invalid mac in list\n");
+		} else {
+			if (!strcmp(action_mode, "device_reboot")) {
+				event_id = EID_HTTPD_REBOOT;
+			} else if (!strcmp(action_mode, "re_reconnect")) {
+				event_id = EID_HTTPD_RE_RECONNECT;
+			} else if (!strcmp(action_mode, "force_roaming")) {
+				if (client_mac && isValidMacAddress(client_mac)) {
+					event_id = EID_HTTPD_FORCE_ROAMING;
+					strlcat(data, "{", sizeof(data));
 					memset(value, 0, sizeof(value));
-					snprintf(value, sizeof(value), ",\"%s\":\"%s\"", BLOCK_TIME, block_time);
+					snprintf(value, sizeof(value), "\"%s\":\"%s\"", STA, client_mac);
 					strlcat(data, value, sizeof(data));
-				}
+					if (block_time) {
+						if (isValid_digit_string(block_time)) {
+							memset(value, 0, sizeof(value));
+							snprintf(value, sizeof(value), ",\"%s\":\"%s\"", BLOCK_TIME, block_time);
+							strlcat(data, value, sizeof(data));
+						} else {
+							HTTPD_DBG("invalid block_time\n");
+						}
+					}
 
-				if (target_ap) {
-					memset(value, 0, sizeof(value));
-					snprintf(value, sizeof(value), ",\"%s\":\"%s\"", TARGET_AP, target_ap);
-					strlcat(data, value, sizeof(data));
+					if (target_ap) {
+						if (isValidMacAddress(target_ap)) {
+							memset(value, 0, sizeof(value));
+							snprintf(value, sizeof(value), ",\"%s\":\"%s\"", TARGET_AP, target_ap);
+							strlcat(data, value, sizeof(data));
+						} else {
+							HTTPD_DBG("invalid target_ap\n");
+						}
+					}
+					strlcat(data, "}", sizeof(data));
+				} else {
+					HTTPD_DBG("no client mac or invalid client mac\n");
 				}
-				strlcat(data, "}", sizeof(data));
+			} else {
+				HTTPD_DBG("can't find event id\n");
 			}
-			else
-				dbg("no client mac\n");
-		}
-		else
-			dbg("can't find event id\n");
 
-		if (event_id > 0) {
-			if (strlen(data) == 0)
-				strlcpy(data, "{}", sizeof(data));
+			if (event_id > 0) {
+				if (strlen(data) == 0)
+					strlcpy(data, "{}", sizeof(data));
 
-			snprintf(event_msg, sizeof(event_msg), HTTPD_ACTION_MSG,
-				event_id, mac_list, data);
-			send_cfgmnt_event(event_msg);
+				snprintf(event_msg, sizeof(event_msg), HTTPD_ACTION_MSG,
+					event_id, mac_list, data);
+				send_cfgmnt_event(event_msg);
+			}
 		}
 	}
 #ifdef RTCONFIG_BHCOST_OPT
@@ -14209,15 +14137,18 @@ wps_finish:
 		char *re_mac = get_cgi_json("re_mac", root);
 		char *target_bssid = get_cgi_json("target_bssid", root);
 
-		prefer_node_convert_nvram(re_mac, target_bssid, config_converted, sizeof(config_converted));
-
 		if (re_mac && target_bssid) {
-			snprintf(event_msg, sizeof(event_msg), HTTPD_CONFIG_CHANGED_MSG,
-				EID_HTTPD_CONFIG_CHANGED, re_mac, config_converted);
-			send_cfgmnt_event(event_msg);
+			if (!isValidMacAddress(re_mac) || (strlen(target_bssid) > 0 && !isValidMacAddress(target_bssid))) {
+				HTTPD_DBG("invalid re_mac or target_bssid\n");
+			} else {
+				prefer_node_convert_nvram(re_mac, target_bssid, config_converted, sizeof(config_converted));
+				snprintf(event_msg, sizeof(event_msg), HTTPD_CONFIG_CHANGED_MSG,
+					EID_HTTPD_CONFIG_CHANGED, re_mac, config_converted);
+				send_cfgmnt_event(event_msg);
+			}
+		} else {
+			HTTPD_DBG("re_mac or target_bssid invalid\n");
 		}
-		else
-			_dprintf("re_mac or target_bssid invalid");
 	}
 #endif
 #endif
@@ -14980,7 +14911,7 @@ int inc_uploadImg(FILE * stream, int *len, uint32 *imageLen)
 
 		if(strncmp(buf, "------", 6) == 0) {
 			memset(boundary, 0, sizeof(boundary));
-			strncpy(boundary, buf, strlen(buf));
+			strlcpy(boundary, buf, sizeof(boundary));
 			boundaryLen = strlen(buf) - 2;
 		}
 
@@ -16219,9 +16150,10 @@ do_vpnupload_post(char *url, FILE *stream, int len, char *boundary)
 						if(p)
 						{
 							*(p++) = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -17215,6 +17147,17 @@ enum {
 	IKEV2CERT_TIMEOUT
 };
 
+static int is_valid_cert_filename(const char *name) {
+	if (!name || *name == '\0') return 0;
+	if (strlen(name) > 63) return 0;
+	for (const char *p = name; *p; p++) {
+		if (!isalnum((unsigned char)*p) &&
+		    *p != '.' && *p != '-' && *p != '_')
+			return 0;
+	}
+	return 1;
+}
+
 static void
 do_caupload_post(char *url, FILE *stream, int len, char *boundary)
 {
@@ -17249,7 +17192,7 @@ do_caupload_post(char *url, FILE *stream, int len, char *boundary)
 					char *token = strtok(org_file_name, "\"");
 					if(token != NULL){
 						token = strtok(NULL, "\"");
-						if(token != NULL)
+						if(token != NULL && is_valid_cert_filename(token))
 							nvram_set("ca_manage_file_name_ca", token);
 					}
 				}
@@ -17261,7 +17204,7 @@ do_caupload_post(char *url, FILE *stream, int len, char *boundary)
 					char *token = strtok(org_file_name, "\"");
 					if(token != NULL){
 						token = strtok(NULL, "\"");
-						if(token != NULL)
+						if(token != NULL && is_valid_cert_filename(token))
 							nvram_set("ca_manage_file_name_ca", token);
 					}
 				}
@@ -17273,7 +17216,7 @@ do_caupload_post(char *url, FILE *stream, int len, char *boundary)
 					char *token = strtok(org_file_name, "\"");
 					if(token != NULL){
 						token = strtok(NULL, "\"");
-						if(token != NULL)
+						if(token != NULL && is_valid_cert_filename(token))
 							nvram_set("ca_manage_file_name_ca", token);
 					}
 				}
@@ -17297,9 +17240,10 @@ do_caupload_post(char *url, FILE *stream, int len, char *boundary)
 						if(p)
 						{
 							*(p++) = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -17412,9 +17356,10 @@ do_ipsecupload_post(char *url, FILE *stream, int len, char *boundary)
 						if(p)
 						{
 							*(p++) = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -18558,7 +18503,7 @@ static void do_get_app_client_stats(char *url, FILE *stream) {
 FINISH:
 
     if (res==0 && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -18603,7 +18548,7 @@ static void do_dns_block_stats(char *url, FILE *stream) {
 
 FINISH:
     if (res==0 && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -18696,7 +18641,7 @@ static void do_dns_block_list(char *url, FILE *stream) {
 
 FINISH:
     if (res==0 && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -20609,9 +20554,10 @@ do_splash_page_post(char *url, FILE *stream, int len, char *boundary) {
 						if(p)
 						{
 							*(p++) = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -20691,9 +20637,10 @@ do_splash_page_del(char *url, FILE *stream, int len, char *boundary) {
 						if(p)
 						{
 							*p = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -20730,6 +20677,26 @@ normal:
 	fcntl(fileno(stream), F_SETOWN, -ret);
 }
 #endif
+
+static void
+do_set_ASUS_NEW_EULA_cgi(char *url, FILE *stream)
+{
+	char from_service[200] = {0};
+	struct json_object *root = json_object_new_object();
+
+	do_json_decode(root);
+
+	char *ASUS_NEW_EULA = safe_get_cgi_json("ASUS_NEW_EULA", root);
+
+	strlcpy(from_service, user_agent, sizeof(from_service));
+
+	int ret = set_ASUS_NEW_EULA(ASUS_NEW_EULA, from_service);
+
+	if(root)
+		json_object_put(root);
+
+	websWrite(stream, "{\"statusCode\":\"%d\"}", ret);
+}
 
 static void
 do_set_ASUS_EULA_cgi(char *url, FILE *stream)
@@ -20776,7 +20743,7 @@ do_set_TM_EULA_cgi(char *url, FILE *stream)
 	{
 		nvram_set("TM_EULA", TM_EULA);
 		now = time( (time_t*) 0 );
-		strlcpy(timebuf, rfctime(&now), sizeof(timebuf));
+		rfctime(&now, timebuf, sizeof(timebuf));
 		nvram_set("TM_EULA_time", timebuf);
 
 		if(!strncmp(TM_EULA, "0", 1))
@@ -21290,7 +21257,8 @@ login_cgi(webs_t wp, char_t *url, int auth_version)
 		)
 	{
 		HTTPD_DBG("authpass!\n");
-		logmessage("HTTPD", "[LOGIN][%s][%s] success (%s)\n", (do_ssl)?"https":"http",(fromapp_flag)?"APP":"Web", temp_ip_str);
+		logmessage("HTTPD", "[LOGIN][%s][%s] successed (%s)\n", (do_ssl)?"https":"http",(fromapp_flag)?"APP":"Web", temp_ip_str);
+		SECURITY_LOG("[LOGIN][%s][%s] successed (%s)\n", (do_ssl)?"https":"http",(fromapp_flag)?"APP":"Web", temp_ip_str);
 #ifdef RTCONFIG_CAPTCHA
 		nvram_set_int(CAPTCHA_FAIL_NUM, 0);
 		HTTPD_DBG("authpass: captcha_fail_num = %d\n", nvram_get_int(CAPTCHA_FAIL_NUM));
@@ -21397,8 +21365,8 @@ login_cgi(webs_t wp, char_t *url, int auth_version)
 				snprintf(nt_tmp, sizeof(nt_tmp), "{\"IP\":\"%s\"}", temp_ip_str);
 				SEND_NT_EVENT(ADMIN_LOGIN_FAIL_LAN_WEB_EVENT, nt_tmp);
 			} else {
-				json_object_object_add(nt_root, "IP", json_object_new_string(temp_ip_str));
-				SEND_NT_EVENT(ADMIN_LOGIN_FAIL_LAN_WEB_EVENT, json_object_to_json_string(nt_root));
+				json_object_object_add(root, "IP", json_object_new_string(temp_ip_str));
+				SEND_NT_EVENT(ADMIN_LOGIN_FAIL_LAN_WEB_EVENT, json_object_to_json_string(root));
 			}
 			if(nt_root)
 				json_object_put(nt_root);
@@ -21432,7 +21400,8 @@ login_cgi(webs_t wp, char_t *url, int auth_version)
 #if defined(RTCONFIG_RGBLED) && defined(GTAC2900)
 		send_aura_event("LoginFail");
 #endif
-		logmessage("HTTPD", "[LOGIN][%s][%s] fail (%s)\n", (do_ssl)?"https":"http", (fromapp_flag)?"APP":"Web", temp_ip_str);
+		logmessage("HTTPD", "[LOGIN][%s][%s] failed (%s)\n", (do_ssl)?"https":"http", (fromapp_flag)?"APP":"Web", temp_ip_str);
+		SECURITY_LOG("[LOGIN][%s][%s] failed (%s)\n", (do_ssl)?"https":"http", (fromapp_flag)?"APP":"Web", temp_ip_str);
 		HTTPD_DBG("authfail: login_error_status = %d\n", login_error_status);
 		if(fromapp_flag != 0){
 			if(login_error_status == LOGINLOCK)
@@ -22339,12 +22308,19 @@ do_cfg_onboarding_cgi(char *url, FILE *stream)
 	char *flag = get_cgi_json("flag", cfg);
 
 	if(strcmp(id, "donot_search") != 0){
-		if (!re_mac && !new_re_mac)
+		if (!re_mac && !new_re_mac) {
 			snprintf(event_msg, sizeof(event_msg), HTTPD_OB_AVAILABLE_MSG,
 				EID_HTTPD_ONBOARDING, OB_TYPE_AVAILABLE);
-		else if (re_mac && new_re_mac)
-			snprintf(event_msg, sizeof(event_msg), HTTPD_OB_LOCK_MSG,
-				EID_HTTPD_ONBOARDING, OB_TYPE_LOCKED, re_mac, new_re_mac);
+		}
+		else if (re_mac && new_re_mac) {
+			if (isValidMacAddress(re_mac) && isValidMacAddress(new_re_mac)) {
+				snprintf(event_msg, sizeof(event_msg), HTTPD_OB_LOCK_MSG,
+					EID_HTTPD_ONBOARDING, OB_TYPE_LOCKED, re_mac, new_re_mac);
+			}
+			else {
+				HTTPD_DBG("invalid mac input\n");
+			}
+		}
 
 		if (strlen(event_msg))
 			send_cfgmnt_event(event_msg);
@@ -22591,6 +22567,11 @@ do_set_iperf3_svr_cgi(char *url, FILE *stream)
 	rc_service = safe_get_cgi_json("rc_service", root);
 	iperf3_svr_port = safe_get_cgi_json("iperf3_svr_port", root);
 
+	if(strcmp(rc_service, "start_iperf3_server") != 0 && strcmp(rc_service, "stop_iperf3_server") != 0){
+		ret = HTTP_INVALID_INPUT;
+		goto FINISH;
+	}
+
 	if(!isValid_digit_string(iperf3_svr_port)) {
 		ret = HTTP_INVALID_INPUT;
 		goto FINISH;
@@ -22631,6 +22612,11 @@ do_set_iperf3_cli_cgi(char *url, FILE *stream)
 	iperf3_cli_buf_len = safe_get_cgi_json("iperf3_cli_buf_len", root);
 	iperf3_cli_interval = safe_get_cgi_json("iperf3_cli_interval", root);
 	iperf3_cli_reverse = safe_get_cgi_json("iperf3_cli_reverse", root);
+
+	if(strcmp(rc_service, "start_iperf3_client") != 0 && strcmp(rc_service, "stop_iperf3_client") != 0){
+		ret = HTTP_INVALID_INPUT;
+		goto FINISH;
+	}
 
 	if(illegal_ipv4_address(iperf3_cli_host)){
 		ret = HTTP_INVALID_IPADDR;
@@ -25049,7 +25035,22 @@ static void do_get_diag_avg_data(char *url, FILE *stream) {
     int query_duration = atoi(duration);
     int query_point = atoi(point);
     int query_end_time = atoi(ts);
-    int query_start_time = query_end_time - query_point*query_duration;
+    if (query_duration<=0 || query_duration>86400 || query_point<0) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+
+    long long query_start_time_64 = (long long)query_end_time - (long long)query_point*(long long)query_duration;
+    if (query_start_time_64<INT_MIN || query_start_time_64>INT_MAX) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+    int query_start_time = (int)query_start_time_64;
+
+    if (query_start_time>query_end_time) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
     
     HTTPD_DBG("do_get_diag_avg_data, db=%s, content=%s, start=%d, end=%d, duration=%d\n", db, content, query_start_time, query_end_time, query_duration);
 
@@ -25057,7 +25058,7 @@ static void do_get_diag_avg_data(char *url, FILE *stream) {
 
 FINISH:
     if (res==CODB_OK && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -25093,7 +25094,22 @@ static void do_get_diag_active_client(char *url, FILE *stream) {
     int query_duration = atoi(duration);
     int query_point = atoi(point);
     int query_end_time = atoi(ts);
-    int query_start_time = query_end_time - query_point*query_duration;
+    if (query_duration<=0 || query_duration>86400 || query_point<0) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+
+    long long query_start_time_64 = (long long)query_end_time - (long long)query_point*(long long)query_duration;
+    if (query_start_time_64<INT_MIN || query_start_time_64>INT_MAX) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+    int query_start_time = (int)query_start_time_64;
+
+    if (query_start_time>query_end_time) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
     
     HTTPD_DBG("do_get_diag_active_client, start=%d, end=%d, duration=%d\n", query_start_time, query_end_time, query_duration);
 
@@ -25101,7 +25117,7 @@ static void do_get_diag_active_client(char *url, FILE *stream) {
 
 FINISH:
     if (res==CODB_OK && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -25197,7 +25213,7 @@ static void do_get_diag_content_data(char *url, FILE *stream) {
 
 FINISH:
     if (res==CODB_OK && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -25234,8 +25250,24 @@ static void do_get_diag_eth_traffic_data(char *url, FILE *stream) {
     int query_duration = atoi(duration);
     int query_point = atoi(point);
     int query_end_time = atoi(ts);
-    int query_start_time = query_end_time - query_point*query_duration;
     int is_bh = atoi(bh);
+
+    if (query_duration<=0 || query_duration>86400 || query_point<0) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+
+    long long query_start_time_64 = (long long)query_end_time - (long long)query_point*(long long)query_duration;
+    if (query_start_time_64<INT_MIN || query_start_time_64>INT_MAX) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
+    int query_start_time = (int)query_start_time_64;
+
+    if (query_start_time>query_end_time) {
+        ret = HTTP_INVALID_INPUT;
+        goto FINISH;
+    }
 
     HTTPD_DBG("do_get_diag_eth_traffic_data, start=%d, end=%d, duration=%d, is_bh=%d\n", query_start_time, query_end_time, query_duration, is_bh);
 
@@ -25243,7 +25275,7 @@ static void do_get_diag_eth_traffic_data(char *url, FILE *stream) {
 
 FINISH:
     if (res==CODB_OK && retObj!=NULL) {
-        websWrite(stream, json_object_to_json_string(retObj), ret);
+        websWrite(stream, "%s", json_object_to_json_string(retObj));
     }
     else {
         websWrite(stream, "{}");
@@ -25327,9 +25359,10 @@ do_upload_wgc_config_post(char *url, FILE *stream, int len, char *boundary)
 						if(p)
 						{
 							*(p++) = '\0';
-							value = strstr(p, "\r\n\r\n") + 4;
-							if(value)
+							p = strstr(p, "\r\n\r\n");
+							if(p)
 							{
+								value = p + 4;
 								p = strstr(value, "\r");
 								if(p)
 								{
@@ -25786,7 +25819,7 @@ struct mime_handler mime_handlers[] =
 	{ "captcha.gif", "image/gif", no_cache_IE7, NULL, do_captcha_file, NULL },
 #endif
 #ifdef RTCONFIG_WIREGUARD
-	{ "wgs_client.png", "image/png", no_cache_IE7, NULL, do_wgs_client_png, NULL },
+	{ "wgs_client.png", "image/png", no_cache_IE7, NULL, do_wgs_client_png, do_auth },
 	{ "wgs_client.conf", "application/octet-stream", NULL, NULL, do_wgs_client_conf, do_auth },
 	{ "upload_wgc_config.cgi*", "text/html", no_cache_IE7, do_upload_wgc_config_post, do_upload_wgc_config_cgi, do_auth },
 #endif
@@ -25840,7 +25873,6 @@ struct mime_handler mime_handlers[] =
 	{ "login.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_login_cgi, NULL },
 	{ "login_v2.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_login_v2_cgi, NULL },
 	{ "get_Nonce.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_get_nonce_cgi, NULL },
-	{ "register_app_cnonce.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_register_app_cnonce_cgi, NULL },
 	{ "update_clients.asp", "text/html", no_cache_IE7, do_html_post_and_get, do_ej, do_auth },
 	{ "update_networkmapd.asp", "text/html", no_cache_IE7, do_html_post_and_get, do_ej, do_auth },
 	{ "update_customList.asp", "text/html", no_cache_IE7, do_html_post_and_get, do_ej, do_auth },
@@ -25866,6 +25898,10 @@ struct mime_handler mime_handlers[] =
 	{ "blocking_request.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_blocking_request_cgi, NULL },
 	{ "blocking.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_blocking_cgi, do_auth },
 	{ "get_timezone.cgi", "text/html", no_cache_IE7, do_html_post_and_get, do_get_timezone_cgi, do_auth },
+#ifdef RTCONFIG_SURFSHARK
+	{ "surfshark_login.cgi", "text/html", no_cache, do_html_post_and_get, do_surfshark_login_cgi, do_auth },
+	{ "surfshark_2fa.cgi",   "text/html", no_cache, do_html_post_and_get, do_surfshark_2fa_cgi,   do_auth },
+#endif
 #ifdef RTCONFIG_BWDPI
 	{ "AiProtection_MaliciousSitesBlocking.asp", "text/html", no_cache_IE7, do_html_post_and_get, do_dpi_mals_ej, do_auth },
 	{ "AiProtection_IntrusionPreventionSystem.asp", "text/html", no_cache_IE7, do_html_post_and_get, do_dpi_vp_ej, do_auth },
@@ -25886,6 +25922,8 @@ struct mime_handler mime_handlers[] =
 #ifdef RTCONFIG_DSL_TCLINUX
 	{ "TCC.log.*", "application/octet-stream", NULL, NULL, do_diag_log_file, do_auth },
 #endif
+	{ "fb_data.tgz.gz", "application/octet-stream", NULL, NULL, do_file, do_auth },
+	{ "fb_data.tgz.gz.part.*", "application/octet-stream", NULL, NULL, do_file, do_auth },
 	{ "**.part.*", "application/octet-stream", NULL, NULL, do_file, NULL },
 	{ "**.gz", "application/octet-stream", NULL, NULL, do_file, NULL },
 	{ "**.tgz", "application/octet-stream", NULL, NULL, do_file, NULL },
@@ -25926,6 +25964,9 @@ struct mime_handler mime_handlers[] =
 	{ "upgrade.cgi*", "text/html", no_cache_IE7, do_upgrade_post, do_upgrade_cgi, do_auth},
 	{ "upload.cgi*", "text/html", no_cache_IE7, do_upload_post, do_upload_cgi, do_auth },
 	{ "set_ASUS_EULA.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_ASUS_EULA_cgi, do_auth },
+	{ "set_ASUS_NEW_EULA.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_ASUS_NEW_EULA_cgi, do_auth },
+	{ "set_ASUS_privacy_policy.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_ASUS_privacy_policy_cgi, do_auth },
+	{ "get_ASUS_privacy_policy.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_get_ASUS_privacy_policy_cgi, do_auth },
 	{ "set_TM_EULA.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_TM_EULA_cgi, do_auth },
 	{ "set_app_mnt.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_app_mnt_cgi, do_auth },
 	{ "get_app_mnt.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_get_app_mnt_cgi, do_auth },
@@ -25972,10 +26013,6 @@ struct mime_handler mime_handlers[] =
 #endif
 #ifdef RTCONFIG_USB_MODEM
 	{ "modemlog.txt*", "text/plain", modemlog_txt, do_html_post_and_get, do_modemlog_cgi, do_auth },
-#endif
-#ifdef RTCONFIG_TCPDUMP
-	{ "udhcpc.pcap*", "application/octet-stream", NULL, NULL, do_file, NULL },
-	{ "**.pcap*", "application/octet-stream", NULL, NULL, do_file, NULL },
 #endif
 #ifdef RTCONFIG_DUMP4000
 	{ "**.pcap*", "application/octet-stream", NULL, NULL, do_file, NULL },
@@ -26180,6 +26217,10 @@ struct mime_handler mime_handlers[] =
 #endif
 #ifdef RTCONFIG_SOFTWIRE46
 	{ "s46reset.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_s46reset_cgi, do_auth },
+#endif
+#if defined(RTCONFIG_ASD) || defined(RTCONFIG_AHS)
+	{ "set_security_update.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_set_security_update_cgi, do_auth },
+	{ "get_security_update.cgi*", "text/html", no_cache_IE7, do_html_post_and_get, do_get_security_update_cgi, do_auth },
 #endif
 	{ NULL, NULL, NULL, NULL, NULL, NULL }
 };
@@ -29351,7 +29392,7 @@ END:
 int ej_webdavInfo(int eid, webs_t wp, int argc, char **argv) {
 
 	int mtlancfg_flag = 0, BUSINESS_flag = 0;
-	char ssid[32];
+	char ssid[32] = {0};
 
 #ifdef RTCONFIG_MULTILAN_CFG
 	mtlancfg_flag = 1;
@@ -29388,7 +29429,7 @@ int ej_webdavInfo(int eid, webs_t wp, int argc, char **argv) {
 #endif
 	websWrite(wp, "];\n");
 
-	websWrite(wp, "// toAPPInfo=['Ver','ExtendCap', label_mac, odmpid, productid, extendno, rtinfo, w_Setting, app_mnt, mtlancfg, BUSINESS];\n");
+	websWrite(wp, "// toAPPInfo=['Ver','ExtendCap', 'label_mac', 'odmpid', 'productid', 'extendno', 'rtinfo', 'w_Setting', 'app_mnt', 'mtlancfg', 'BUSINESS', 'CoBrand', ''];\n");
 	websWrite(wp, "toAPPInfo=['%d'", WEBDEVINFO_VER);
 	websWrite(wp, ",'%u',", get_extend_cap());
 	websWrite(wp, "'%s',", get_label_mac());
@@ -29759,7 +29800,7 @@ void ej_cgi_get(int eid, webs_t wp, int argc, char **argv)
 
 	for (i = 0; i < argc; ++i) {
 		v = get_cgi(argv[i]);
-		if (v) ret += websWrite(wp, v);
+		if (v) ret += websWrite(wp, "%s", v);
 	}
 }
 
@@ -30479,7 +30520,19 @@ do_sqlite_Stat_hook(int type, webs_t wp)
 	if(type < 0 || type > 2)
 		return 0;
 
-	if(strcmp(client, "all") && !isValidMacAddress(client) && check_cmd_injection_blacklist(client))
+	if(check_cmd_injection_blacklist(client) || check_cmd_injection_blacklist(mode) || check_cmd_injection_blacklist(dura) || check_cmd_injection_blacklist(date))
+		return 0;
+
+	/* check client is app_name */
+	if(type == 0 && !is_safe_app_name(client))
+		return 0;
+
+	/* check client is all or mac */
+	if(type == 1 && strcmp(client, "all") && !isValidMacAddress(client))
+		return 0;
+
+	/* check client is mac */
+	if(type == 2 && !isValidMacAddress(client))
 		return 0;
 
 	if(strcmp(mode, "day") && strcmp(mode, "hour") && strcmp(mode, "detail"))
@@ -30547,7 +30600,7 @@ ej_bwdpi_status(int eid, webs_t wp, int argc, char_t **argv)
 	if(!strcmp(mode, "traffic") || !strcmp(mode, "traffic_wan") || !strcmp(mode, "app") || !strcmp(mode, "client_apps") || !strcmp(mode, "client_web"))
 		mode_pass = 1;
 
-	if(*name == '\0' || isValidMacAddress(name) || check_bwdpi_status_app_name(name))
+	if(*name == '\0' || isValidMacAddress(name) || is_safe_app_name(name))
 		name_pass = 1;
 
 	if(!strcmp(dura, "realtime") || !strcmp(dura, "month") || !strcmp(dura, "week") || !strcmp(dura, "day"))
@@ -30726,7 +30779,7 @@ ej_dns_status(int eid, webs_t wp, int argc, char_t **argv)
 	if(!strcmp(mode, "traffic") || !strcmp(mode, "traffic_wan") || !strcmp(mode, "app") || !strcmp(mode, "client_apps") || !strcmp(mode, "client_web"))
 		mode_pass = 1;
 
-	if(*name == '\0' || isValidMacAddress(name))//|| check_bwdpi_status_app_name(name))
+	if(*name == '\0' || isValidMacAddress(name))//|| is_safe_app_name(name))
 		name_pass = 1;
 
 	if(!strcmp(dura, "realtime") || !strcmp(dura, "month") || !strcmp(dura, "week") || !strcmp(dura, "day"))
@@ -30783,43 +30836,84 @@ ej_dns_wanStat(int eid, webs_t wp, int argc, char_t **argv)
 
 
 #if defined(RTCONFIG_OOKLA) || defined(RTCONFIG_OOKLA_LITE)
-/* define */
-#if defined(RTCONFIG_OOKLA_LITE)
-#define OOKLA_FOLDER      "/tmp/OOKLA/"
-#else
-#define OOKLA_FOLDER      "/jffs/.sys/OOKLA/"
-#endif
-#define OOKLA_RESULT      OOKLA_FOLDER"ookla_result"
-#define OOKLA_HISTORY     OOKLA_FOLDER"ookla_history"
-#define OOKLA_HISTORY_T   OOKLA_FOLDER"ookla_history_t"
-#define OOKLA_SERVERS     OOKLA_FOLDER"ookla_servers"
-#define OOKLA_HISTORY_MAX 49
+static int
+ookla_check_quota(void)
+{
+	int phase1_cnt = 0, daily_cnt = 0;
+	long daily_ts = 0;
+	char ookla_quota[20] = {0};
+	char repair_buf[20];
+	time_t now;
 
-enum{
-		OOKLA_STATE_IDLE = 0,
-		OOKLA_STATE_RUN,
-		OOKLA_STATE_ERR_DISCON,
-		OOKLA_STATE_ERR_TIMEOUT,
-		OOKLA_STATE_ERR_TERMINATE,
-		OOKLA_STATE_ERR_UNKNOWN
-};
-
-
-/* debug */
-#define OOKLA_DEBUG       "/tmp/OOKLA_DEBUG"
-#define OOKLA_DBG(fmt,args...) \
-	if(f_exists(OOKLA_DEBUG) > 0) { \
-		dbg("[OOKLA][%s:(%d)]"fmt, __FUNCTION__, __LINE__, ##args); \
+	/* Format invalid or values out of range: reset to fully-exhausted state */
+	snprintf(ookla_quota, sizeof(ookla_quota), "%s", nvram_safe_get("ookla_quota"));
+	if (sscanf(ookla_quota, "%d<%ld<%d",
+	           &phase1_cnt, &daily_ts, &daily_cnt) != 3
+	    || phase1_cnt < 0    || phase1_cnt > OOKLA_QUOTA_PHASE1_MAX
+	    || daily_ts < 0
+	    || daily_cnt < 0 || daily_cnt > OOKLA_QUOTA_DAILY_MAX) {
+		now = time(NULL);
+		snprintf(repair_buf, sizeof(repair_buf), "%d<%ld<%d",
+		         OOKLA_QUOTA_PHASE1_MAX, (long)now, OOKLA_QUOTA_DAILY_MAX);
+		nvram_set("ookla_quota", repair_buf);
+		nvram_commit();
+		return -1;
 	}
+
+#if defined(RTCONFIG_HND_ROUTER_BE_4916)
+	/* Require QIS complete + FRS Active before allowing speedtest */
+	if (!nvram_match("x_Setting", "1"))
+		return -2;
+
+	if (phase1_cnt < OOKLA_QUOTA_PHASE1_MAX)
+		return 0;  /* Phase 1: allowed */
+#else
+	phase1_cnt = OOKLA_QUOTA_PHASE1_MAX;  /* non-4916/4918: always Phase 2 */
+#endif
+
+	/* Phase 2: 24-hour sliding window */
+	now = time(NULL);
+
+	/* Expired counting period counts as fresh start */
+	if (((long)now - daily_ts) >= OOKLA_QUOTA_WINDOW_SEC || daily_ts > (long)now)
+		return 0;
+
+	return (daily_cnt >= OOKLA_QUOTA_DAILY_MAX) ? -1 : 0;
+}
 
 static int
 ookla_exec(char *type, char *id)
 {
 	int pid;
 	int retval = 0;
+	char *config = NULL;
+	char *cmd[24] = {0};
+	int cmd_idx = 0;
+	struct ookla_cmd_profile profile;
+	FILE *fp;
 
 	OOKLA_DBG(" type=%s, id=%s\n", type, id);
 
+	/* Quota check for actual tests (type=""), not for server list (type="list") */
+	if (!strcmp(type, "")) {
+		int quota_ret = ookla_check_quota();
+		if (quota_ret != 0) {
+			const char *err_msg = (quota_ret == -2) ? "not_active" : "quota exceeded";
+			OOKLA_DBG("quota check failed: %s\n", err_msg);
+			if (!f_exists(OOKLA_FOLDER))
+				mkdir(OOKLA_FOLDER, 0666);
+			if ((fp = fopen(OOKLA_RESULT, "w")) != NULL) {
+				fprintf(fp, "{\"error\":\"%s\"}\n", err_msg);
+				fclose(fp);
+			}
+			nvram_set_int("ookla_state", OOKLA_STATE_ERR_TERMINATE);
+			return -1;
+		}
+	}
+
+	profile = ookla_get_cmd_profile();
+	config = profile.config;
+	OOKLA_DBG(" config=%s, tcp_discard=%d, is_eos=%d\n", profile.config, profile.use_broadcom_tcp_discard, profile.is_eos);
 
 	/* check folder and files */
 	if (!f_exists(OOKLA_FOLDER))
@@ -30829,22 +30923,62 @@ ookla_exec(char *type, char *id)
 	if (pidof("ookla") > 0) doSystem("killall -9 ookla");
 
 	nvram_set_int("ookla_state", OOKLA_STATE_RUN);
+	cmd[cmd_idx++] = "ookla";
+	cmd[cmd_idx++] = "-c";
+	cmd[cmd_idx++] = config;
+	cmd[cmd_idx++] = "-f";
+	cmd[cmd_idx++] = "jsonl";
+	if (profile.use_broadcom_tcp_discard) {
+		cmd[cmd_idx++] = "-O";
+		cmd[cmd_idx++] = "broadcomTcpDiscardValue:40";
+		cmd[cmd_idx++] = "-O";
+		cmd[cmd_idx++] = "broadcomTcpDiscardEnable:true";
+	}
+
 	if (!strcmp(type, "") && !strcmp(id, "")) {
-		char *cmd[] = {"ookla", "-c", "http://www.speedtest.net/api/embed/vz0azjarf5enop8a/config", "-f", "jsonl", NULL};
+		cmd[cmd_idx] = NULL;
 		if (f_exists(OOKLA_RESULT)) unlink(OOKLA_RESULT);
 		retval = _eval(cmd, ">"OOKLA_RESULT, 0, &pid);
 	}
 	else if (!strcmp(type, "list") && !strcmp(id, "")) {
-		char *cmd[] = {"ookla", "-c", "http://www.speedtest.net/api/embed/vz0azjarf5enop8a/config", "-f", "jsonl", "-L", NULL};
+		cmd[cmd_idx++] = "-L";
+		cmd[cmd_idx] = NULL;
 		if (f_exists(OOKLA_SERVERS)) unlink(OOKLA_SERVERS);
 		retval = _eval(cmd, ">"OOKLA_SERVERS, 0, &pid);
 	}
 	else if (!strcmp(type, "") && strcmp(id, "")) {
 		/* check xss for input "id" */
 		if (check_xss_blacklist(id, 0)) return retval;
-		char *cmd[] = {"ookla", "-c", "http://www.speedtest.net/api/embed/vz0azjarf5enop8a/config", "-f", "jsonl", "-s", id, NULL};
+		cmd[cmd_idx++] = "-s";
+		cmd[cmd_idx++] = id;
+		cmd[cmd_idx] = NULL;
 		if (f_exists(OOKLA_RESULT)) unlink(OOKLA_RESULT);
 		retval = _eval(cmd, ">"OOKLA_RESULT, 0, &pid);
+	}
+
+	/* Launch background quota monitor for actual tests (not list).
+	 * Records ookla pid as session ID so the monitor can verify it is
+	 * watching the correct run. The phase1 flag tells the script whether
+	 * Phase 1 applies.
+	 */
+	if (!strcmp(type, "") && pid > 0) {
+		char session[16];
+#if defined(RTCONFIG_HND_ROUTER_BE_4916)
+		const char *phase1 = "1";
+#else
+		const char *phase1 = "0";
+#endif
+		snprintf(session, sizeof(session), "%d", pid);
+		/* Write session file */
+		FILE *sfp;
+		if ((sfp = fopen(OOKLA_SESSION, "w")) != NULL) {
+			fprintf(sfp, "%s\n", session); fclose(sfp);
+		}
+		/* Launch background quota monitor binary */
+		int mon_pid;
+		char *mon[] = {"ookla_quota_mon", session, (char *)phase1, NULL};
+		_eval(mon, NULL, 0, &mon_pid);
+		OOKLA_DBG("monitor launched: session=%s phase1=%s\n", session, phase1);
 	}
 
 	return retval;
@@ -30942,6 +31076,49 @@ ej_ookla_speedtest_get_history(int eid, webs_t wp, int argc, char_t **argv)
 	}
 
 	return retval;
+}
+
+static int
+ej_ookla_speedtest_get_quota(int eid, webs_t wp, int argc, char_t **argv)
+{
+	int phase1_cnt = 0, daily_cnt = 0;
+	long daily_ts = 0;
+	long reset_remaining = -1;
+	int remaining_cnt = 0;
+	time_t now;
+
+	if (sscanf(nvram_safe_get("ookla_quota"), "%d<%ld<%d",
+	           &phase1_cnt, &daily_ts, &daily_cnt) != 3
+	    || phase1_cnt < 0    || phase1_cnt > OOKLA_QUOTA_PHASE1_MAX
+	    || daily_ts < 0
+	    || daily_cnt < 0 || daily_cnt > OOKLA_QUOTA_DAILY_MAX) {
+		websWrite(wp, "{}");
+		return 0;
+	}
+
+#if !defined(RTCONFIG_HND_ROUTER_BE_4916)
+	phase1_cnt = OOKLA_QUOTA_PHASE1_MAX;  /* non-4916/4918: always Phase 2, report accordingly */
+#endif
+
+	if (phase1_cnt >= OOKLA_QUOTA_PHASE1_MAX) {
+		now = time(NULL);
+		if (((long)now - daily_ts) >= OOKLA_QUOTA_WINDOW_SEC || daily_ts > (long)now) {
+			reset_remaining = 0;
+			remaining_cnt = OOKLA_QUOTA_DAILY_MAX;
+		} else {
+			reset_remaining = OOKLA_QUOTA_WINDOW_SEC - ((long)now - daily_ts);
+			remaining_cnt = OOKLA_QUOTA_DAILY_MAX - daily_cnt;
+			if (remaining_cnt < 0)
+				remaining_cnt = 0;
+		}
+	} else {
+		remaining_cnt = OOKLA_QUOTA_PHASE1_MAX - phase1_cnt;
+	}
+
+	websWrite(wp, "{\"remaining_cnt\":%d,\"reset_remaining\":%ld}",
+	          remaining_cnt, reset_remaining);
+
+	return 0;
 }
 
 static void
@@ -34052,18 +34229,19 @@ ej_get_cfg_clientlist(int eid, webs_t wp, int argc, char **argv){
 				if (macEntryLen) {
 					memset(macList, 0, sizeof(macList));
 					p = macList;
-					p += snprintf(p, sizeof(macList), "[");
+					p += snprintf(p, (size_t)(macList + sizeof(macList) - p), "[");
 					for (j = 0; j < macEntryLen; j++) {
 						entry = json_object_array_get_idx(macEntryObj, j);
-						if(strlen(macList)+3+strlen(json_object_get_string(entry)) > sizeof(macList) -2)
-						{
+						const char *s = json_object_get_string(entry);
+						if ((size_t)(macList + sizeof(macList) - p) < strlen(s) + 4) {
 							_dprintf("too many macList entries. \n");
 							break;
 						}
-						if (j) p += snprintf(p, sizeof(macList), ",");
-						p += snprintf(p, sizeof(macList), "\"%s\"", json_object_get_string(entry));
+						if (j) p += snprintf(p, (size_t)(macList + sizeof(macList) - p), ",");
+						p += snprintf(p, (size_t)(macList + sizeof(macList) - p), "\"%s\"", s);
 					}
-					p += snprintf(p, sizeof(macList), "]");
+					if ((size_t)(macList + sizeof(macList) - p) > 1)
+						snprintf(p, (size_t)(macList + sizeof(macList) - p), "]");
 				}
 			}
 		}
@@ -38139,6 +38317,7 @@ struct ej_handler ej_handlers[] = {
 	{ "ookla_speedtest_get_result", ej_ookla_speedtest_get_result},
 	{ "ookla_speedtest_get_servers", ej_ookla_speedtest_get_servers},
 	{ "ookla_speedtest_get_history", ej_ookla_speedtest_get_history},
+	{ "ookla_speedtest_get_quota", ej_ookla_speedtest_get_quota},
 #endif
 #ifdef RTCONFIG_TRAFFIC_LIMITER
 	{ "traffic_limiter_wanStat", ej_traffic_limiter_wanStat},

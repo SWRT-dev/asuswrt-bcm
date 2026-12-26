@@ -243,6 +243,7 @@ function genClientList(){
 			
 			clientList[thisClientMacAddr].ip = thisClient.ip;
 			clientList[thisClientMacAddr].ip6 = thisClient.ip6;
+			clientList[thisClientMacAddr].ip6_prefix = thisClient.ip6_prefix;
 			clientList[thisClientMacAddr].mac = thisClient.mac.toUpperCase();
 
 			clientList[thisClientMacAddr].name = thisClient.name.trim();
@@ -635,44 +636,62 @@ function popClientListEditTable(event) {
 	}
 	code += '</td>';
 
-	code += '<td style="vertical-align:top;text-align:center;">';
-	code += '<div class="clientTitle">';
-	code += '<#Clientlist_name#>';
-	code += '</div>';
-	code += '<div  class="clientTitle" style="margin-top:10px;">';
-	code += 'IP';
-	code += '</div>';
-	code += '<div  class="clientTitle" style="margin-top:10px;">';
-	code += 'IPv6';
-	code += '</div>';
-	code += '<div  class="clientTitle" style="margin-top:10px;">';
-	code += 'MAC';
-	code += '</div>';
-	code += '<div  class="clientTitle" style="margin-top:10px;">';
-	code += '<#Clientlist_device#>';
-	code += '</div>';
-	code += '</td>';
-
-	code += '<td style="vertical-align:top;width:280px;">';
-
-	code += '<div>';
-	code += '<input id="card_client_name" name="card_client_name" type="text" value="" class="input_32_table" maxlength="32" style="width:275px;">';
-	code += '</div>';
-	code += '<div style="margin-top:10px;">';
-	code += '<input id="card_client_ipaddr_field_orig" type="hidden" value="" disabled="">';
-	code += '<input id="card_client_ipaddr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>';
-	code += '</div>';
-	code += '<div style="margin-top:10px;">';
-	code += '<input id="card_client_ip6addr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>';
-	code += '</div>';
-	code += '<div style="margin-top:10px;">';
-	code += '<input id="card_client_macaddr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>';
-	code += '</div>';
-	code += '<div style="margin-top:10px;">';
-	code += '<input id="card_client_manufacturer_field" type="text" value="Loading manufacturer.." class="input_32_table client_input_text_disabled" disabled>';
-	code += '</div>';
-	code += '</td>';
-	code += '</tr>';
+    code += `
+	  <td style="vertical-align:top;text-align:center;">
+		<div style="display: flex; flex-direction: column; gap:10px;">
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  <#Clientlist_name#>
+				</div>
+				<div>
+					<input id="card_client_name" name="card_client_name" type="text" value="" class="input_32_table" maxlength="32" style="width:290px;">
+				</div>
+			</div>
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  IP
+				</div>
+				<div>
+					<input id="card_client_ipaddr_field_orig" type="hidden" value="" disabled="">
+					<input id="card_client_ipaddr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>
+				</div>
+			</div>
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  <#IPv6_wan_addr#>
+				</div>
+				<div>
+					<input id="card_client_ip6addr_prefix_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>
+				</div>
+			</div>
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  WAN IPv6 Link-Local
+				</div>
+				<div>
+					<input id="card_client_ip6addr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>
+				</div>
+			</div>
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  MAC
+				</div>
+				<div>
+					<input id="card_client_macaddr_field" type="text" value="" class="input_32_table client_input_text_disabled" disabled>
+				</div>
+			</div>
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div class="clientTitle">
+				  <#Clientlist_device#>
+				</div>
+				<div>
+					<input id="card_client_manufacturer_field" type="text" value="Loading manufacturer.." class="input_32_table client_input_text_disabled" disabled>
+				</div>
+			</div>
+		</div>
+	  </td>
+	`;
+    code += '</tr>';
 	//device icon and device info. end
 
 	//device icon list start
@@ -884,7 +903,14 @@ function popClientListEditTable(event) {
 	document.getElementById("card_client_ipaddr_field_orig").value = clientInfo.ip;
 	document.getElementById("card_client_ipaddr_field").value = clientInfo.ip;
 	document.getElementById("card_client_ip6addr_field").value = clientInfo.ip6;
+	document.getElementById("card_client_ip6addr_prefix_field").value = clientInfo.ip6_prefix;
 	document.getElementById("card_client_macaddr_field").value = clientInfo.mac;
+	if (clientInfo.ip6 == '' || clientInfo.ip6 == undefined) {
+		document.getElementById('card_client_ip6addr_field').parentNode.parentNode.style.display = "none";
+	}
+	if (clientInfo.ip6_prefix == '' || clientInfo.ip6_prefix == undefined) {
+		document.getElementById('card_client_ip6addr_prefix_field').parentNode.parentNode.style.display = "none";
+	}
 	select_image("type" + parseInt(clientInfo.type), clientInfo.vendor);
 	if(card_client_variable.manual_dhcp_list[clientInfo.mac] != undefined) {
 		var client_manual_ip = card_client_variable.manual_dhcp_list[clientInfo.mac].ip;
@@ -916,7 +942,7 @@ function popClientListEditTable(event) {
 		var client_MULTIFILTER_num = (card_client_variable.MULTIFILTER_MAC == "") ? 0 : card_client_variable.MULTIFILTER_ENABLE.split(">").length;
 		$("#edit_client_block #card_client_ipaddr_field").prop("disabled", false);
 		$("#edit_client_block #card_client_ipaddr_field").removeClass("client_input_text_disabled");
-		$("#edit_client_block #card_client_ipaddr_field").css("width", "275px");
+		$("#edit_client_block #card_client_ipaddr_field").css("width", "290px");
 		$("#edit_client_block #card_client_ipaddr_field").unbind("keypress");
 		$("#edit_client_block #card_client_ipaddr_field").keypress(function(){
 			if(!card_client_variable.ipBindingFlag) {
@@ -2326,7 +2352,7 @@ function create_clientlist_listview() {
 	var divObj = document.createElement("div");
 	divObj.setAttribute("id","clientlist_viewlist_block");
 
-	var obj_width_map = [["15%", "20%", "25%", "20%", "20%"],["10%", "10%", "30%", "20%", "20%", "10%"],["6%", "6%", "20%", "27%", "15%", "6%", "6%", "6%", "8%"]];
+	var obj_width_map = [["15%", "20%", "25%", "20%", "20%"],["10%", "10%", "30%", "20%", "20%", "10%"],["6%", "6%", "17%", "30%", "15%", "6%", "6%", "6%", "8%"]];
 	if(top.isIE8) obj_width_map = [["", "", "40%", "40%", "20%"],["", "", "40%", "30%", "20%", "10%"],["", "", "33%", "26%", "15%", "6%", "6%", "6%", "8%"]];
 	var obj_width = stainfo_support ? obj_width_map[2] : obj_width_map[1];
 	var wl_colspan = stainfo_support ? 9 : 6;
@@ -2495,7 +2521,7 @@ function create_clientlist_listview() {
 			var tempArray = [clientList[clientList[i]].internetState, deviceTypeName, clientName, clientList[clientList[i]].ip, 
 							clientList[clientList[i]].mac, clientList[clientList[i]].rssi, clientList[clientList[i]].curTx, clientList[clientList[i]].curRx, 
 							clientList[clientList[i]].wlConnectTime, clientList[clientList[i]].isWL, clientList[clientList[i]].vendor, clientList[clientList[i]].type, 
-							clientList[clientList[i]].macRepeat, clientList[clientList[i]].isGN, clientList[clientList[i]].ip6];
+							clientList[clientList[i]].macRepeat, clientList[clientList[i]].isGN, clientList[clientList[i]].ip6, clientList[clientList[i]].ip6_prefix];
 			switch (clienlistViewMode) {
 				case "All" :
 					all_list.push(tempArray);
@@ -2580,13 +2606,14 @@ function drawClientListBlock(objID) {
 		this.macRepeat = _profile[12];
 		this.isGN = _profile[13];
         this.ip6 = _profile[14];
+        this.ip6_prefix = _profile[15];
 	}
 
 	if(document.getElementById("clientlist_" + objID + "_Block") != null) {
 		if(document.getElementById("tb_" + objID) != null) {
 			removeElement(document.getElementById("tb_" + objID));
 		}
-		var obj_width_map = [["15%", "20%", "25%", "20%", "20%"],["10%", "10%", "30%", "20%", "20%", "10%"],["6%", "6%", "20%", "27%", "15%", "6%", "6%", "6%", "8%"]];
+		var obj_width_map = [["15%", "20%", "25%", "20%", "20%"],["10%", "10%", "30%", "20%", "20%", "10%"],["6%", "6%", "17%", "30%", "15%", "6%", "6%", "6%", "8%"]];
 		if(top.isIE8) obj_width_map = [["", "", "40%", "40%", "20%"],["", "", "40%", "30%", "20%", "10%"],["", "", "33%", "26%", "15%", "6%", "6%", "6%", "8%"]];
 		//var obj_width = (objID == "wired_list") ? obj_width_map[0] : ((stainfo_support) ? obj_width_map[2] : obj_width_map[1]);
 		var obj_width = (stainfo_support) ? obj_width_map[2] : obj_width_map[1];
@@ -2676,7 +2703,7 @@ function drawClientListBlock(objID) {
 				clientListCode += "</td>";
 				var ipStyle = ('<% nvram_get("sw_mode"); %>' == "1") ? "line-height:16px;text-align:left;padding-left:10px;" : "line-height:16px;text-align:center;";
 				clientListCode += "<td width='" + obj_width[3] + "' style='" + ipStyle + "'><div style='display: flex;flex-direction: row; align-items: center; justify-content: space-between; gap:5px;'>";
-				clientListCode += (clientList[clientlist_sort[j].mac].isWebServer) ? "<a class='link' href='http://"+clientlist_sort[j].ip+"' target='_blank'>"+clientlist_sort[j].ip+"</a>" : `<div style="display: flex;flex-direction: column; align-items: flex-start;"><div>${clientlist_sort[j].ip}</div><div>${clientlist_sort[j].ip6}</div></div>`;
+                clientListCode += (clientList[clientlist_sort[j].mac].isWebServer) ? "<a class='link' href='http://"+clientlist_sort[j].ip+"' target='_blank'>"+`<div style="display: flex;flex-direction: column; align-items: flex-start;"><div>${clientlist_sort[j].ip}</div><div style="font-size: 0.75em;" title="<#IPv6_wan_addr#>">${clientlist_sort[j].ip6_prefix}</div><div style="font-size: 0.75em;" title="WAN IPv6 Link-Local">${clientlist_sort[j].ip6}</div></div>`+"</a>" : `<div style="display: flex;flex-direction: column; align-items: flex-start;"><div>${clientlist_sort[j].ip}</div><div style="font-size: 0.75em;" title="<#IPv6_wan_addr#>">${clientlist_sort[j].ip6_prefix}</div><div style="font-size: 0.75em;" title="WAN IPv6 Link-Local">${clientlist_sort[j].ip6}</div></div>`;
 				if('<% nvram_get("sw_mode"); %>' == "1") {
 					clientListCode += '<span style="float:right;margin-top:-3px;margin-right:5px;" class="ipMethodTag" onmouseover="return overlib(\''
 					clientListCode += ipState[clientList[clientlist_sort[j].mac].ipMethod];

@@ -46,6 +46,7 @@
 #define CFG_STR_TYPE		"type"
 #define CFG_STR_STATUS		"status"
 #define CFG_STR_ID			"id"
+#define CFG_STR_MESH_KEY		"mesh_key"
 #define CFG_STR_RE_MAC		"re_mac"
 #define CFG_STR_NEW_RE_MAC	"new_re_mac"
 #define CFG_STR_MODEL_NAME	"model_name"

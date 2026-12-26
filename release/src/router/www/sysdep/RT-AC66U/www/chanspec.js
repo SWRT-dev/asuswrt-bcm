@@ -199,8 +199,8 @@ function wl_chanspec_list_change(){
 								return ch;
 							}
 						});
-					}					
-				}	
+					}				
+				}
 
 				extend_channel = ["<#Auto#>"];		 // for 5GHz, extension channel always displays Auto
 				extend_channel_value = [""];
@@ -462,16 +462,15 @@ function wl_chanspec_list_change(){
 			}		
 		}
 		else if(band == "2"){	// 5 GHz-2 - high band
-			wl_channel_list_5g_2 = JSON.parse('<% channel_list_5g_2(); %>');
+			wl_channel_list_5g_2 = JSON.parse('<% channel_list_5g_2(); %>');			
 			if(is_ID_sku){
-                            wl_channel_list_5g_2 = wl_channel_list_5g_2.filter((ch)=>{
-                                if( parseInt(ch) < 165
-                                && (parseInt(ch) < 100 || parseInt(ch) > 144)){
-                                    return ch;
-                                }
-                            });
-                        }
-
+				wl_channel_list_5g_2 = wl_channel_list_5g_2.filter((ch)=>{
+					if( parseInt(ch) < 165
+					   && (parseInt(ch) < 100 || parseInt(ch) > 144)){
+						return ch;
+					}
+				});
+			}
 			if(band6g_support){		// due to GT-AXE11000 does not support
 				if(document.getElementById('psc6g_checkbox').checked){
 					wl_channel_list_5g_2 = ['37', '53', '69', '85', '101', '117', '133', '149', '165', '181', '197', '213'];

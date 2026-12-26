@@ -11,6 +11,7 @@
 */
 
 #include "rc.h"
+#include <shutils.h>
 #include "shared.h"
 #include "version.h"
 #include "interface.h"
@@ -1785,10 +1786,10 @@ void config_jumbo_frame()
 	int rdp1 = 0;
 
 	if (f_read_string("/proc/environment/mtusize", value, sizeof(value)) > 0)
-		mtusize = atoi(value);
+		mtusize = safe_atoi(value);
 
 	if (f_read_string("/proc/environment/rdp1", value, sizeof(value)) > 0)
-		rdp1 = atoi(value);
+		rdp1 = safe_atoi(value);
 
 	if (nvram_get_int("jumbo_frame_enable")) {
 		if (mtusize != 10240) {
@@ -1816,10 +1817,10 @@ void config_jumbo_frame()
 #ifdef GTAXE16000
 	int bufmem = 0;
 	if (f_read_string("/proc/environment/mtusize", value, sizeof(value)) > 0)
-		mtusize = atoi(value);
+		mtusize = safe_atoi(value);
 
 	if (f_read_string("/proc/environment/bufmem", value, sizeof(value)) > 0)
-		bufmem = atoi(value);
+		bufmem = safe_atoi(value);
 
 	if (nvram_get_int("jumbo_frame_enable")) {
 		if (mtusize != 10240) {
@@ -2215,7 +2216,7 @@ void init_switch_pre()
 	doSystem("ethswctl -c softswitch -i eth2 -o enable");
 #endif
 
-#if defined(TUFAX3000_V2) || defined(RTAXE7800)
+#if defined(TUFAX3000_V2) || defined(RTAXE7800) || defined(XT8PRO)
 	doSystem("ethswctl -c softswitch -i %s -o %s", wan_if_eth(), is_router_mode() ? "disable" : "enable");
 
 	char *wired_ifnames[] = { "eth0", "eth1", "eth2", "eth3", "eth4" };
@@ -2224,7 +2225,13 @@ void init_switch_pre()
 		if (!strcmp(wired_ifnames[i], wan_if_eth()))
 			continue;
 		lacp_enabled = nvram_get_int("lacp_enabled") &&
-			(!strcmp(wired_ifnames[i], "eth1") || !strcmp(wired_ifnames[i], "eth2"));
+			(
+#if defined(XT8PRO)
+				!strcmp(wired_ifnames[i], "eth2") || !strcmp(wired_ifnames[i], "eth3")
+#else
+				!strcmp(wired_ifnames[i], "eth1") || !strcmp(wired_ifnames[i], "eth2")
+#endif
+			);
 		doSystem("ethswctl -c softswitch -i %s -o %s", wired_ifnames[i], lacp_enabled ? "enable" : "disable");
 	}
 #endif
@@ -2291,7 +2298,7 @@ void init_switch_pre()
 	int bufmem = 0;
 
 	if (f_read_string("/proc/environment/bufmem", value, sizeof(value)) > 0)
-		bufmem = atoi(value);
+		bufmem = safe_atoi(value);
 	if(bufmem != 128)
 	{
 		dbg("unset env bufmem for BCM4912 B0\n");
@@ -3007,7 +3014,7 @@ void ext_vconfig(char *interface, int port_id)
 int get_extsw_port(char *ethsw_name)
 {
 	if(ethsw_name && strlen(ethsw_name) > 6)
-		return atoi(ethsw_name+6);
+		return safe_atoi(ethsw_name+6);
 	else
 		return -1;
 }
@@ -3094,7 +3101,7 @@ int get_extport_no(char *ifname, char *ethif)
 			if(ethif)
 				strlcpy(ethif, "eth5", 5);
 
-			return atoi(ifname+6);
+			return safe_atoi(ifname+6);
 		}
 		break;
 #endif
@@ -3104,7 +3111,7 @@ int get_extport_no(char *ifname, char *ethif)
 			if(ethif)
 				strlcpy(ethif, "eth1", 5);
 
-			return atoi(ifname+6);
+			return safe_atoi(ifname+6);
 		}
 		break;
 #endif
@@ -3545,7 +3552,7 @@ void init_switch()
 	eval("mknod", "/dev/rtkswitch", "c", "233", "0");
 	eval("insmod", "rtl8365mb");
 #ifdef RTCONFIG_RESET_SWITCH
-	int i, r, gpio_nr = atoi(nvram_safe_get("reset_switch_gpio"));
+	int i, r, gpio_nr = safe_atoi(nvram_safe_get("reset_switch_gpio"));
 	led_control(LED_RESET_SWITCH, 0);
 	usleep(400 * 1000);
 
@@ -3806,11 +3813,11 @@ unsigned char gen_mssid_hwaddr_mac0(unsigned char mac_binary[])
 
 	memcpy(vif_addr, mac_binary, ETHER_ADDR_LEN);
 
-	if(vif_addr[0] == 96){
-		if(vif_addr[5]%(max_wl_cap_mbss -1) == 0) adjustment = 1;
-		else adjustment = 0;
+	vif_addr[0] = 96 + ((vif_addr[5])%(max_wl_cap_mbss -1) * 8);
+	if(vif_addr[0] == mac_binary[0]){
+		adjustment = 1;
+		vif_addr[0] = 96 + ((vif_addr[5]+adjustment)%(max_wl_cap_mbss -1) * 8);
 	}
-	vif_addr[0] = 96 + ((vif_addr[5]+adjustment)%(max_wl_cap_mbss -1) * 8);
 
 	ETHER_SET_LOCALADDR(vif_addr);
 
@@ -4971,7 +4978,7 @@ void wl_thread_affinity_update(void)
 	int val;
 
 	/* Check for NVRAM parameter set */
-	if (atoi(nvram_safe_get("cpu_affinity_disable"))) {
+	if (safe_atoi(nvram_safe_get("cpu_affinity_disable"))) {
 		_dprintf("%s: disable by nvram!\n", __func__);
 		return;
 	}
@@ -5047,16 +5054,16 @@ void wl_thread_affinity_update(void)
 				/* Check for MAX CPU and create CMD */
 #if defined(BCM6750) || defined(BCM63178)
 				sprintf(affinity_cmd, "echo %d > /proc/irq/%d/smp_affinity",
-					(CPU_MAP << 1), atoi(interrupt_string));
+					(CPU_MAP << 1), safe_atoi(interrupt_string));
 #else
 				if (map_shift == cpu_count){
 					printf("More interfaces exist than CPUs, Setting Interrupt Affinity to last CPU\n");
 					sprintf(affinity_cmd, "echo %d > /proc/irq/%d/smp_affinity",
-							(CPU_MAP << (cpu_count - 1)), atoi(interrupt_string));
+							(CPU_MAP << (cpu_count - 1)), safe_atoi(interrupt_string));
 				}
 				else {
 					sprintf(affinity_cmd, "echo %d > /proc/irq/%d/smp_affinity",
-						(CPU_MAP << (map_shift++)), atoi(interrupt_string));
+						(CPU_MAP << (map_shift++)), safe_atoi(interrupt_string));
 				}
 #endif
 				system(affinity_cmd);
@@ -5072,7 +5079,7 @@ void wl_thread_affinity_update(void)
 	for (i = 0; i < MAX_RADIO_NUM; i++) {
 		/* Check for MAX CPU and set map index */
 		snprintf(prefix, sizeof(prefix), "wl%d_", i);
-		if ((ptr = nvram_get(strcat_r(prefix, "affinity", tmp))) && *ptr && (val = atoi(ptr)) > 0)
+		if ((ptr = nvram_get(strcat_r(prefix, "affinity", tmp))) && *ptr && (val = safe_atoi(ptr)) > 0)
 			snprintf(affinity, sizeof(affinity), "%d", val);
 		else {
 			if (i >= (cpu_count -1)) {
@@ -5612,13 +5619,13 @@ void adjust_txbf_bfe_cap(int unit, char *orig_txbf_bfe_cap)
 	for( i = 0 ; i < ((int)(sizeof(band_to_config) / sizeof(band_to_config[0]))) ; i++){
 		if(band_to_config[i] == unit){
 			if(is_re_mode == 0){ /* CAP */
-				if(atoi(orig_txbf_bfe_cap) == 15){ /* enable txbf_bfe */
+				if(safe_atoi(orig_txbf_bfe_cap) == 15){ /* enable txbf_bfe */
 					nvram_set(strcat_r(prefix_fh, "txbf_bfe_cap", tmp), "143");
 				}else{ /* disable txbf_bfe */
 					nvram_set(strcat_r(prefix_fh, "txbf_bfe_cap", tmp), orig_txbf_bfe_cap);
 				}
 			}else{	/* RE */
-				if(atoi(orig_txbf_bfe_cap) == 15){ /* enable txbf_bfe */
+				if(safe_atoi(orig_txbf_bfe_cap) == 15){ /* enable txbf_bfe */
 					nvram_set(strcat_r(prefix_bh, "txbf_bfe_cap", tmp), "143");
 					nvram_set(strcat_r(prefix_fh, "txbf_bfe_cap", tmp), "143");
 				}else{ /* disable txbf_bfe */
@@ -11928,8 +11935,8 @@ void set_port_based_vlan_config(char *interface)
 				if (!strcmp(enable, "0") || strlen(enable) == 0)
 					continue;
 
-				//real_portset = atoi(portset);
-				//real_portset = convert_portset(atoi(portset));
+				//real_portset = safe_atoi(portset);
+				//real_portset = convert_portset(safe_atoi(portset));
 				//_dprintf("%s: real port set=0x%x\n", __FUNCTION__, real_portset);
 
 				/* Port mapping of the switch for MODEL_RTN16 */
@@ -11978,7 +11985,7 @@ void set_port_based_vlan_config(char *interface)
 						MODEL_RTN15U)
 						cpu_port = 8;
 
-					if (atoi(portset) != 0) {
+					if (safe_atoi(portset) != 0) {
 						vlan_id_tmp = vlan_tag;
 						tag_reg_val_tmp = vlan_tag;
 						vlan_tag++;
@@ -11988,8 +11995,8 @@ void set_port_based_vlan_config(char *interface)
 
 						if (set_flag) {
 							/* Set vlan entry for port 0 ~ port 4 */
-							//vlan_entry_tmp = convert_vlan_entry(atoi(enable), atoi(portset), tag_reg_val);
-							vlan_entry_tmp = convert_vlan_entry(0, atoi(portset), tag_reg_val);
+							//vlan_entry_tmp = convert_vlan_entry(safe_atoi(enable), safe_atoi(portset), tag_reg_val);
+							vlan_entry_tmp = convert_vlan_entry(0, safe_atoi(portset), tag_reg_val);
 
 							/* Set vlan entry for cpu port */
 							vlan_entry_tmp |= (1 << cpu_port);
@@ -12025,11 +12032,11 @@ void set_port_based_vlan_config(char *interface)
 						}
 
 						snprintf(vlan_id, sizeof(vlan_id), "vlan%d", vlan_id_tmp);
-						set_vlan_ifnames(br_index, atoi(wlmap), subnet_name, vlan_id);
+						set_vlan_ifnames(br_index, safe_atoi(wlmap), subnet_name, vlan_id);
 					}
 					else	/* portset is 0, only for wireless */
 					{
-						set_vlan_ifnames(br_index, atoi(wlmap), subnet_name, NULL);
+						set_vlan_ifnames(br_index, safe_atoi(wlmap), subnet_name, NULL);
 					}
 				}
 				/* Port mapping of the switch for MODEL_APN12HP, MODEL_RTN53, MODEL_RTN12
@@ -12055,7 +12062,7 @@ void set_port_based_vlan_config(char *interface)
 					eval("et", "robowr", "0x34", "0x3", "0x0080");
 #endif
 
-					if (atoi(portset) != 0) {
+					if (safe_atoi(portset) != 0) {
 						vlan_id_tmp = vlan_tag;
 						tag_reg_val_tmp = vlan_tag;
 						vlan_tag++;
@@ -12065,8 +12072,8 @@ void set_port_based_vlan_config(char *interface)
 
 						if (set_flag) {
 							/* Set vlan entry for port 0 ~ port 4 */
-							//vlan_entry_tmp = convert_vlan_entry_bcm5325(atoi(enable), atoi(portset), tag_reg_val);
-							vlan_entry_tmp = convert_vlan_entry_bcm5325(0, atoi(portset), tag_reg_val);
+							//vlan_entry_tmp = convert_vlan_entry_bcm5325(safe_atoi(enable), safe_atoi(portset), tag_reg_val);
+							vlan_entry_tmp = convert_vlan_entry_bcm5325(0, safe_atoi(portset), tag_reg_val);
 
 							/* Set vlan entry for cpu port */
 							vlan_entry_tmp |= (1 << cpu_port);
@@ -12097,11 +12104,11 @@ void set_port_based_vlan_config(char *interface)
 						}
 
 						snprintf(vlan_id, sizeof(vlan_id), "vlan%d", vlan_id_tmp);
-						set_vlan_ifnames(br_index, atoi(wlmap), subnet_name, vlan_id);
+						set_vlan_ifnames(br_index, safe_atoi(wlmap), subnet_name, vlan_id);
 					}
 					else	/* portset is 0, only for wireless */
 					{
-						set_vlan_ifnames(br_index, atoi(wlmap), subnet_name, NULL);
+						set_vlan_ifnames(br_index, safe_atoi(wlmap), subnet_name, NULL);
 					}
 				}
 

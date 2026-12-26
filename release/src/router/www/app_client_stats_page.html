@@ -185,7 +185,6 @@ function updateFilterIp(){
 }
 
 function download_csv(){
-  
   let table = $('#stat_table').DataTable();
   let hosts = [];
   let select_rows = table.rows('.selected').data();
@@ -202,9 +201,9 @@ function download_csv(){
           csv += "\n";  
   });  
   document.write(csv);  
-  
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   var hiddenElement = document.createElement('a');  
-  hiddenElement.href = 'data:text/csv;charset=utf-8,' + encodeURI(csv);  
+  hiddenElement.href = URL.createObjectURL(blob); 
   hiddenElement.target = '_blank';  
     
   //provide the name for the CSV file to be downloaded  

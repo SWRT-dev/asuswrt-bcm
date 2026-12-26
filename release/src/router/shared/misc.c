@@ -47,7 +47,6 @@
 #include "shared.h"
 #include "wlif_utils.h"
 #include "iboxcom.h"
-#include <regex.h>
 
 #ifndef ETHER_ADDR_LEN
 #define	ETHER_ADDR_LEN		6
@@ -2686,6 +2685,28 @@ char *nvram_get_r(const char *name, char *buf, size_t buflen)
 	return v;
 }
 
+/*
+ * nvram_safe_get() wrapper for values written directly into a generated
+ * config file whose format is line-based (some formats support
+ * directives that execute external commands, e.g. dnsmasq's
+ * dhcp-script=, pppd's pty/connect, strongSwan's leftupdown=). A value
+ * containing \n or \r could inject an extra line. Use this instead of
+ * nvram_safe_get() at call sites where the value is written raw into
+ * such a file and is not expected to legitimately span multiple lines.
+ * @param	name	name of variable to get
+ * @return	value of variable or "" if undefined or if the value
+ *		contains \n or \r
+ */
+char *nvram_conf_safe_get(const char *name)
+{
+	char *val = nvram_safe_get(name);
+	if (strchr(val, '\n') || strchr(val, '\r')) {
+		dbg("nvram_conf_safe_get: blocked newline in nvram key %s (config injection guard)\n", name);
+		return "";
+	}
+	return val;
+}
+
 /**
  * Combine prefix and name before nvram_get().
  * @prefix:
@@ -3596,7 +3617,7 @@ void logmessage_normal(char *logheader, char *fmt, ...){
   vsnprintf(buf, sizeof(buf), fmt, args);
 
   openlog(logheader, 0, 0);
-  syslog(0, buf);
+  syslog(0, "%s", buf);
   closelog();
   va_end(args);
 }
@@ -6141,45 +6162,37 @@ int is_valid_domainname(const char *name)
 	return p - name;
 }
 
-int is_valid_oauth_code(char *code)
+/*
+ * Validate a string is a safe Linux network interface name.
+ *
+ * Combines the kernel's structural rules (dev_valid_name() in
+ * net/core/dev.c) with a strict character whitelist:
+ *   - not empty
+ *   - length < IFNAMSIZ (kernel copies into a fixed IFNAMSIZ buffer)
+ *   - not "." or ".." (reserved by sysfs/procfs path handling)
+ *   - characters restricted to [A-Za-z0-9._-] via is_valid_domainname()
+ *
+ * The kernel itself only rejects '/', ':' and whitespace, which still
+ * permits shell metacharacters (';', '`', '$', '|', ...). Reusing the
+ * is_valid_domainname() whitelist closes that gap so the result is safe
+ * to pass to a shell command, while still accepting every legitimate
+ * interface name (e.g. "wl0.1", "eth6.501", "br-lan").
+ *
+ * @name:	pointer to a string.
+ * Returns non-zero (the name length) when valid, 0 otherwise.
+ */
+int is_valid_ifname(const char *name)
 {
-	int len;
+	if (!name || *name == '\0')
+		return 0;
 
-	len = strlen(code);
-	if (len > 2048) return 0;
+	if (strnlen(name, IFNAMSIZ) >= IFNAMSIZ)
+		return 0;
 
-	while(*code) {
-		if (isalnum(*code) != 0 || *code == '-' || *code == '.' || *code == '_' || *code == '~' || *code == '+' || *code == '/' || isspace(*code) != 0)
-			code++;
-		else
-			return 0;
-	}
-	return 1;
-}
-int is_valid_email_address(char *address)
-{
-	int status=1, ret=0, rc=0;
-	regex_t preg;
-	const char *reg_exp = "^\\w+([-+.]\\w+)*@\\w+([-.]\\w+)*.\\w+([-.]\\w+)*$";
+	if (!strcmp(name, ".") || !strcmp(name, ".."))
+		return 0;
 
-	rc = regcomp(&preg, reg_exp, REG_EXTENDED);
-
-	if (rc != 0)
-	{
-		dbg("%s: Failed to compile the regular expression:%d\n", __func__, rc);
-		return 4000;
-	}
-
-	status=regexec(&preg,address,0, NULL, 0);
-	if (status == REG_NOMATCH) {
-		dbg("No Match\n");
-	}
-	else if (status == 0) {
-		dbg("Match\n");
-		ret = 1;
-	}
-	regfree(&preg);
-	return ret;
+	return is_valid_domainname(name);
 }
 
 int get_discovery_ssid(char *ssid_g, int size)
@@ -7371,12 +7384,61 @@ char *make_salt(char *scheme_id, char *buf, size_t size)
 	return buf;
 }
 
+#include <errno.h>
+
+/* Self-contained safe exec helper (fork+pipe+execvp, no shell), mirroring
+ * libpasswd/passwd.c's local_popen_argv()/local_pclose() twin fix -- kept
+ * local rather than exposing shutils.c's safe_popen_argv() on branches
+ * where that helper does not exist yet, to avoid a broader header change. */
+static int local_popen_argv(const char *path, char *const argv[], pid_t *child_pid)
+{
+	int pipefd[2];
+	pid_t pid;
+
+	if (pipe(pipefd) == -1)
+		return -1;
+
+	pid = fork();
+	if (pid < 0) {
+		close(pipefd[0]);
+		close(pipefd[1]);
+		return -1;
+	}
+
+	if (pid == 0) {
+		close(pipefd[0]);
+		dup2(pipefd[1], STDOUT_FILENO);
+		close(pipefd[1]);
+		execvp(path, argv);
+		_exit(errno);
+	}
+
+	close(pipefd[1]);
+	if (child_pid)
+		*child_pid = pid;
+
+	return pipefd[0];
+}
+
+static void local_pclose(pid_t pid)
+{
+	int status;
+
+	if (pid <= 0)
+		return;
+
+	while (waitpid(pid, &status, 0) == -1 && errno == EINTR)
+		continue;
+}
+
 int asus_openssl_crypt(char *key, char *salt, char *out, int out_len)
 {
 	dbg("asus_openssl_crypt: check toolchain crypt() support\n");
 	int scheme_id = 0, ret = 0;
-	FILE *p_fp = NULL;
-	char cmd_line[256] = {0}, crypt_buf[256] = {0};
+	char scheme_arg[4] = {0}, crypt_buf[256] = {0};
+	char *argv[7];
+	int fd;
+	pid_t pid;
 
 	if(salt && strlen(salt) > 4){
 		if(!strncmp(salt, "$1$", 3))
@@ -7388,14 +7450,27 @@ int asus_openssl_crypt(char *key, char *salt, char *out, int out_len)
 	}else
 		return ret;
 
-	snprintf(cmd_line, sizeof(cmd_line), "openssl passwd -%d -salt %s %s", scheme_id, salt+3, key);
+	snprintf(scheme_arg, sizeof(scheme_arg), "-%d", scheme_id);
+	argv[0] = "openssl";
+	argv[1] = "passwd";
+	argv[2] = scheme_arg;
+	argv[3] = "-salt";
+	argv[4] = salt+3;
+	argv[5] = key;
+	argv[6] = NULL;
 
-	if((p_fp = popen(cmd_line, "r")) != NULL){
-		if(fgets(crypt_buf, sizeof(crypt_buf), p_fp)){
-			if (strlen(crypt_buf) > 0)
-				crypt_buf[strlen(crypt_buf)-1] = '\0';
-		}
-		pclose(p_fp);
+	fd = local_popen_argv("openssl", argv, &pid);
+	if(fd >= 0){
+		FILE *p_fp = fdopen(fd, "r");
+		if(p_fp){
+			if(fgets(crypt_buf, sizeof(crypt_buf), p_fp)){
+				if (strlen(crypt_buf) > 0)
+					crypt_buf[strlen(crypt_buf)-1] = '\0';
+			}
+			fclose(p_fp);
+		}else
+			close(fd);
+		local_pclose(pid);
 	}
 
 	if(crypt_buf[0] != '\0'){
@@ -7424,6 +7499,21 @@ int validate_rc_service(const char *value)
 		}
 	}
 	return 1;
+}
+
+char *
+rfctime(const time_t *timep, char *ts_string, int len)
+{
+	struct tm tm;
+
+#ifndef RTCONFIG_AVOID_TZ_ENV
+	if(setenv("TZ", nvram_safe_get("time_zone_x"), 1)==0)
+		tzset();
+#endif
+
+	localtime_r(timep, &tm);
+	strftime(ts_string, len, "%a, %d %b %Y %H:%M:%S %z", &tm);
+	return ts_string;
 }
 
 int adjust_62_nv_list(char *name)
@@ -7500,3 +7590,4 @@ char *get_ddns_macaddr(void)
 
 	return mac;
 }
+

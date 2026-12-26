@@ -18,6 +18,7 @@
 #define _GNU_SOURCE
 
 #include <rc.h>
+#include <shutils.h>
 #include <wanduck.h>
 
 #if defined(RTCONFIG_HIDDEN_BACKHAUL)
@@ -1268,7 +1269,7 @@ int passivesock(char *service, int protocol_num, int qlen){
 	sin.sin_addr.s_addr = INADDR_ANY;
 
 	// map service name to port number
-	if((sin.sin_port = htons((u_short)atoi(service))) == 0){
+	if((sin.sin_port = htons((u_short)safe_atoi(service))) == 0){
 		perror("cannot get service entry");
 
 		return -1;
@@ -1324,7 +1325,7 @@ int check_ppp_exist(){
 	}
 
 	while((dent = readdir(dir)) != NULL){
-		if((pid = atoi(dent->d_name)) > 1){
+		if((pid = safe_atoi(dent->d_name)) > 1){
 			snprintf(task_file, sizeof(task_file), "/proc/%d/cmdline", pid);
 			if((fd = open(task_file, O_RDONLY | O_NONBLOCK)) > 0){
 				memset(cmdline, 0, 64);
@@ -1775,7 +1776,7 @@ if(test_log)
 _dprintf("# wanduck: if_wan_phyconnected: x_Setting=%d, link_modem=%d, sim_state=%d.\n", !isFirstUse, link_wan[other_wan_unit], sim_state);
 
 		link_wan_nvname(other_wan_unit, wired_link_nvram, sizeof(wired_link_nvram));
-		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[other_wan_unit] != atoi(ptr)){
+		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[other_wan_unit] != safe_atoi(ptr)){
 			nvram_set_int(wired_link_nvram, link_wan[other_wan_unit]);
 			if(link_wan[other_wan_unit] != 0)
 				record_wan_state_nvram(other_wan_unit, -1, -1, WAN_AUXSTATE_NONE);
@@ -1942,7 +1943,7 @@ if(test_log)
 _dprintf("# wanduck(%d): if_wan_phyconnected: x_Setting=%d, link_modem=%d, sim_state=%d.\n", wan_unit, !isFirstUse, link_wan[wan_unit], sim_state);
 
 		link_wan_nvname(wan_unit, wired_link_nvram, sizeof(wired_link_nvram));
-		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[wan_unit] != atoi(ptr)){
+		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[wan_unit] != safe_atoi(ptr)){
 			nvram_set_int(wired_link_nvram, link_wan[wan_unit]);
 			if(link_wan[wan_unit] != 0)
 				record_wan_state_nvram(wan_unit, -1, -1, WAN_AUXSTATE_NONE);
@@ -2022,7 +2023,7 @@ _dprintf("# wanduck(%d): if_wan_phyconnected: x_Setting=%d, link_modem=%d, sim_s
 #endif
 			link_wan_nvname(wan_unit, wired_link_nvram, sizeof(wired_link_nvram));
 
-		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[wan_unit] != atoi(ptr)){
+		if((ptr = nvram_get(wired_link_nvram)) == NULL || strlen(ptr) <= 0 || link_wan[wan_unit] != safe_atoi(ptr)){
 			if(link_wan[wan_unit] == 1 && get_wan_state(wan_unit) == 2 && get_wan_auxstate(wan_unit) != 1){
 				link_changed[wan_unit] = 0;
 				link_setup[wan_unit] = 0;
@@ -3309,12 +3310,12 @@ int wanduck_main(int argc, char *argv[]){
 		dns_servport = DFL_DNS_SERV_PORT;
 	}
 	else{
-		if(atoi(argv[1]) <= 0)
+		if(safe_atoi(argv[1]) <= 0)
 			http_servport = DFL_HTTP_SERV_PORT;
 		else
 			http_servport = (char *)argv[1];
 
-		if(atoi(argv[2]) <= 0)
+		if(safe_atoi(argv[2]) <= 0)
 			dns_servport = DFL_DNS_SERV_PORT;
 		else
 			dns_servport = (char *)argv[2];

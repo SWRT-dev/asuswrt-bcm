@@ -2399,8 +2399,9 @@ for(var i=0;i<wl1_channel.length;i++){
 	}
 	else if(ch == '169'){
 		if(is_ID_sku){
-                        continue;
-                }
+			continue;
+		}
+
 		if(wl1_channel.indexOf(165) != -1){
 			wl1['channel_40m'].push(ch);			
 		}
@@ -2418,6 +2419,7 @@ for(var i=0;i<wl1_channel.length;i++){
 		if(is_ID_sku){
                         continue;
                 }
+
 		if(wl1_channel.indexOf(177) != -1){
 			wl1['channel_40m'].push(ch);			
 		}
@@ -2432,9 +2434,10 @@ for(var i=0;i<wl1_channel.length;i++){
 		}
 	}
 	else if(ch == '177'){
-		if(is_ID_sku){
+                if(is_ID_sku){
                         continue;
                 }
+
 		if(wl1_channel.indexOf(173) != -1){
 			wl1['channel_40m'].push(ch);			
 		}

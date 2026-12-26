@@ -31,7 +31,9 @@ var band6gBW160_limit = (function(){
 	if(isSupport('wifi6e') || isSupport('wifi7')){
 		if(based_modelid == "GT-AXE11000" 
 		|| based_modelid == "RT-AXE95Q" 
-		|| based_modelid == "ET12"){
+		|| based_modelid == "ET12"
+		|| based_modelid == "ET8_V2"
+		|| based_modelid == "ET8PRO"){
 			return true
 		}
 	}

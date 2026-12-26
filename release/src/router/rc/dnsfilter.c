@@ -20,6 +20,7 @@
  */
 
 #include <rc.h>
+#include <shutils.h>
 #include <net/ethernet.h>
 #include <shared.h>
 #ifdef RTCONFIG_DNSFILTER
@@ -135,7 +136,7 @@ void dnsfilter_settings(FILE *fp) {
 				continue;
 			if (!*mac || !*mode || !ether_atoe(mac, ea))
 				continue;
-			dnsmode = atoi(mode);
+			dnsmode = safe_atoi(mode);
 			if (dnsmode == DNSF_SRV_UNFILTERED) {
 				fprintf(fp,
 					"-A DNSFILTER -m mac --mac-source %s -j RETURN\n",
@@ -180,7 +181,7 @@ void dnsfilter6_settings(FILE *fp) {
 	while (nv && (rule = strsep(&nvp, "<")) != NULL) {
 		if (vstrsep(rule, ">", &name, &mac, &mode) != 3)
 			continue;
-		dnsmode = atoi(mode);
+		dnsmode = safe_atoi(mode);
 		if (!*mac || !ether_atoe(mac, ea))
 			continue;
 		if (dnsmode == DNSF_SRV_UNFILTERED) {
@@ -274,11 +275,11 @@ void dnsfilter_setup_dnsmasq(FILE *fp) {
 	while (nv && (b = strsep(&nvp, "<")) != NULL) {
 		if (vstrsep(b, ">", &name, &mac, &mode, &enable) < 3)
 			continue;
-		if (enable && atoi(enable) == 0)
+		if (enable && safe_atoi(enable) == 0)
 			continue;
 		if (!*mac || !*mode || !ether_atoe(mac, ea))
 			continue;
-		dnsmode = atoi(mode);
+		dnsmode = safe_atoi(mode);
 		/* Skip unfiltered, default, or non-IPv6 capable levels */
 		if ((dnsmode == DNSF_SRV_UNFILTERED) || (dnsmode == defmode) || (get_dns_filter(AF_INET6, dnsmode, &dnsfsrv) == 0))
 			continue;
@@ -313,7 +314,7 @@ void dnsfilter_dot_rules(FILE *fp)
 			continue;
 		if (!*mac || !*mode || !ether_atoe(mac, ea))
 			continue;
-		dnsmode = atoi(mode);
+		dnsmode = safe_atoi(mode);
 		if (dnsmode == DNSF_SRV_UNFILTERED)
 			fprintf(fp, "-A DNSFILTER_DOT -m mac --mac-source %s -j RETURN\n", mac);
 		else if (dnsfilter_support_dot(dnsmode) && get_dns_filter(AF_INET, dnsmode, &dnsfsrv) > 0 )	// Filter supports DOT

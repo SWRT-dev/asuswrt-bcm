@@ -486,9 +486,6 @@ extern int prn_cert_info(const char *fn);
 extern int check_AiMesh_whitelist(char *page);
 #endif
 extern void __validate_apply_set_wl_var(char *nv, char *val) __attribute__((weak));
-#ifdef RTCONFIG_BWDPI
-extern int check_bwdpi_status_app_name(char *name);
-#endif
 
 /* web-*.c */
 extern int ej_wl_status(int eid, webs_t wp, int argc, char_t **argv, int unit);
@@ -579,7 +576,7 @@ extern int change_location(char *lang);
 extern void wtfast_gen_partnercode(char *str, size_t size);
 #endif
 extern void update_wlan_log(int sig);
-extern void system_cmd_test(char *system_cmd, char *SystemCmd, int len);
+extern int check_apply_nvram_lan_only(const char *name);
 extern void do_feedback_mail_cgi(char *url, FILE *stream);
 extern void do_dfb_log_file(char *url, FILE *stream);
 extern int is_amas_support(void);
@@ -637,7 +634,9 @@ extern int last_time_lock_warning(void);
 extern int check_lock_status(time_t *dt);
 extern void check_lock_state();
 extern int gen_asus_token_cookie(char *asus_token, int asus_token_len, char *token_cookie, int cookie_len);
+extern void handle_nvram_modify_log(struct json_object *activity_obj);
 extern void gen_random_string_v2(char *out, size_t len);
+extern int nvram_modify_log(char *name, char *new, char *old, struct json_object *nvram_modify_obj);
 extern int httpd_reject_url(char *url);
 #endif /* _httpd_h_ */
 

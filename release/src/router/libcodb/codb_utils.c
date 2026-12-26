@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <time.h>
+#include <ctype.h>
 #include "codb_utils.h"
 #include "cosql_utils.h"
 #include "log.h"
@@ -74,7 +75,7 @@ static int get_backup_db_path_by_datetime(const char* db_name, const char* db_ve
 
         char file_name[40] = "\0";
 
-        sprintf(file_name, "%lu_%s_%s.db", timestamp_day, db_name, pch_db_version);
+        snprintf(file_name, sizeof(file_name), "%lu_%s_%s.db", timestamp_day, db_name, pch_db_version);
 
         strncpy(db_file_path, db_bakcup_path, strlen(db_bakcup_path));
         strncat(db_file_path, "/", 1);
@@ -95,7 +96,7 @@ static int get_backup_db_path_by_datetime(const char* db_name, const char* db_ve
 }
 
 static sql_column_match_t* parse_match_columns_data(char* data, int data_count) {
-    
+
     if (data==NULL || data_count<=0) {
         return NULL;
     }
@@ -103,30 +104,48 @@ static sql_column_match_t* parse_match_columns_data(char* data, int data_count) 
     //- ex. data
     //- name>type(txt/int)>value>operation
 
-    sql_column_match_t* match_columns = NULL;
+    sql_column_match_t* match_columns = malloc(sizeof(sql_column_match_t)*data_count);
+    if (match_columns==NULL) {
+        return NULL;
+    }
+    sql_column_match_t* query_match_columns_idx = match_columns;
+
+    char* data_copy = strdup(data);
+    if (data_copy==NULL) {
+        free(match_columns);
+        return NULL;
+    }
 
     char *saveptr1=NULL, *saveptr2=NULL;
-    match_columns = malloc(sizeof(sql_column_match_t)*data_count);
-    sql_column_match_t* query_match_columns_idx = match_columns;
-    
-    char* pch = strdup(data);
-    pch = strtok_r(pch, ";", &saveptr1);
+    char* pch = strtok_r(data_copy, ";", &saveptr1);
     while(pch!=NULL){
 
         // fprintf(stderr, "pch=%s\n", pch);
 
         int idx = 0;
-        char* pch2 = strdup(pch);
-        pch2 = strtok_r(pch2, ">", &saveptr2);
+        char* pch2 = strtok_r(pch, ">", &saveptr2);
         while (pch2!=NULL) {
 
             int len = strlen(pch2);
 
             if (idx==0) {
                 //- column name
-                query_match_columns_idx->name = (char *)malloc(sizeof(char)*len);
-                memset(query_match_columns_idx->name, 0, len);
+                query_match_columns_idx->name = (char *)malloc(sizeof(char)*(len+1));
+                if (query_match_columns_idx->name==NULL) {
+                    for (sql_column_match_t* ptr = match_columns; ptr < query_match_columns_idx; ++ptr) {
+                        free(ptr->name);
+                        if (ptr->type==COLUMN_TYPE_TEXT || ptr->type==COLUMN_TYPE_TEXT_MAC ||
+                            ptr->type==COLUMN_TYPE_TEXT_IP || ptr->type==COLUMN_TYPE_TEXT_JSON) {
+                            free(ptr->value.t);
+                        }
+                    }
+                    free(match_columns);
+                    free(data_copy);
+                    return NULL;
+                }
+                memset(query_match_columns_idx->name, 0, len+1);
                 strncpy(query_match_columns_idx->name, pch2, len);
+                query_match_columns_idx->name[len] = '\0';
             }
             else if (idx==1) {
                 //- column type
@@ -143,9 +162,23 @@ static sql_column_match_t* parse_match_columns_data(char* data, int data_count) 
                     query_match_columns_idx->type==COLUMN_TYPE_TEXT_MAC ||
                     query_match_columns_idx->type==COLUMN_TYPE_TEXT_IP ||
                     query_match_columns_idx->type==COLUMN_TYPE_TEXT_JSON) {
-                    query_match_columns_idx->value.t = (char *)malloc(sizeof(char)*len);
-                    memset(query_match_columns_idx->value.t, 0, len);
+                    query_match_columns_idx->value.t = (char *)malloc(sizeof(char)*(len+1));
+                    if (query_match_columns_idx->value.t==NULL) {
+                        for (sql_column_match_t* ptr = match_columns; ptr < query_match_columns_idx; ++ptr) {
+                            free(ptr->name);
+                            if (ptr->type==COLUMN_TYPE_TEXT || ptr->type==COLUMN_TYPE_TEXT_MAC ||
+                                ptr->type==COLUMN_TYPE_TEXT_IP || ptr->type==COLUMN_TYPE_TEXT_JSON) {
+                                free(ptr->value.t);
+                            }
+                        }
+                        free(query_match_columns_idx->name);
+                        free(match_columns);
+                        free(data_copy);
+                        return NULL;
+                    }
+                    memset(query_match_columns_idx->value.t, 0, len+1);
                     strncpy(query_match_columns_idx->value.t, pch2, len);
+                    query_match_columns_idx->value.t[len] = '\0';
                 }
                 else if (query_match_columns_idx->type==COLUMN_TYPE_INT) {
                     query_match_columns_idx->value.i = atoi(pch2);
@@ -160,10 +193,6 @@ static sql_column_match_t* parse_match_columns_data(char* data, int data_count) 
             idx++;
         }
 
-        if (pch2!=NULL) {
-            free(pch2);
-        }
-
         pch = strtok_r(NULL, ";", &saveptr1);
 
         // fprintf(stderr, "query_match_columns_idx->name=%s\n", query_match_columns_idx->name);
@@ -172,11 +201,29 @@ static sql_column_match_t* parse_match_columns_data(char* data, int data_count) 
         query_match_columns_idx++;
     }
 
-    if (pch!=NULL) {
-        free(pch);
+    free(data_copy);
+
+    return match_columns;
+}
+
+//- Avoid SQL identifier injection: requested column names may only contain
+//- alphanumeric characters and underscore.
+static int is_valid_column_name(const char *name) {
+    int i, len;
+
+    if (!name)
+        return 0;
+
+    len = strlen(name);
+    if (len <= 0 || len > 64)
+        return 0;
+
+    for (i = 0; i < len; i++) {
+        if (!isalnum((unsigned char)name[i]) && name[i] != '_')
+            return 0;
     }
 
-    return match_columns;   
+    return 1;
 }
 
 static sql_column_prototype_t* parse_query_columns_data(char* data, int data_count) {
@@ -188,25 +235,48 @@ static sql_column_prototype_t* parse_query_columns_data(char* data, int data_cou
     //- ex. data
     //- name
 
-    sql_column_prototype_t* query_columns = NULL;
-
-    query_columns = malloc(sizeof(sql_column_prototype_t)*data_count);
+    sql_column_prototype_t* query_columns = malloc(sizeof(sql_column_prototype_t)*data_count);
+    if (query_columns==NULL) {
+        return NULL;
+    }
     sql_column_prototype_t* query_columns_idx = query_columns;
 
-    char* pch = strdup(data);
-    pch = strtok(pch, ";");
+    char* data_copy = strdup(data);
+    if (data_copy==NULL) {
+        free(query_columns);
+        return NULL;
+    }
+
+    char* pch = strtok(data_copy, ";");
     while (pch!=NULL) {
 
         int len = strlen(pch);
 
         //- column name
-        query_columns_idx->name = (char *)malloc(sizeof(char)*len);
-        memset(query_columns_idx->name, 0, len);
+        if (!is_valid_column_name(pch)) {
+            for (sql_column_prototype_t* ptr = query_columns; ptr < query_columns_idx; ++ptr) {
+                free(ptr->name);
+            }
+            free(query_columns);
+            free(data_copy);
+            return NULL;
+        }
+        query_columns_idx->name = (char *)malloc(sizeof(char)*(len+1));
+        if (query_columns_idx->name==NULL) {
+            for (sql_column_prototype_t* ptr = query_columns; ptr < query_columns_idx; ++ptr) {
+                free(ptr->name);
+            }
+            free(query_columns);
+            free(data_copy);
+            return NULL;
+        }
+        memset(query_columns_idx->name, 0, len+1);
         strncpy(query_columns_idx->name, pch, len);
+        query_columns_idx->name[len] = '\0';
 
         //- column type
         query_columns_idx->type = COLUMN_TYPE_TEXT;
-        
+
         pch = strtok(NULL, ";");
 
         // fprintf(stderr, "query_columns->name=%s\n", query_columns->name);
@@ -214,9 +284,7 @@ static sql_column_prototype_t* parse_query_columns_data(char* data, int data_cou
         query_columns_idx++;
     }
 
-    if (pch!=NULL) {
-        free(pch);
-    }
+    free(data_copy);
 
     return query_columns;
 }

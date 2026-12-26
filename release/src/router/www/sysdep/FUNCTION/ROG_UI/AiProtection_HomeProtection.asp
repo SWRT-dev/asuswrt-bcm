@@ -18,7 +18,7 @@
 <script type="text/javascript" src="/switcherplugin/jquery.iphone-switch.js"></script>
 <script type="text/javascript" src="/form.js"></script>
 <script type="text/javascript" src="/js/httpApi.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/asus_eula.js"></script>
+<script language="JavaScript" type="text/javascript" src="/js/asus_policy.js"></script>
 <style>
 *{
   box-sizing: content-box;
@@ -136,8 +136,6 @@ function initial(){
 	check_weakness();
 	$("#all_security_btn").hide();
 
-	if(!ASUS_EULA.status("tm"))
-		ASUS_EULA.config(eula_confirm, cancel);
 }
 
 function getEventTime(){
@@ -742,16 +740,22 @@ function eula_confirm(){
 	document.form.TM_EULA.value = 1;
 	document.form.wrs_protect_enable.value = "1";
 	document.form.action_wait.value = "15";
+    shadeHandle("1");
 	applyRule();
 }
 function switch_control(_status){
 	if(_status) {
 		if(reset_wan_to_fo.check_status()) {
-			if(ASUS_EULA.check("tm")){
-				document.form.wrs_protect_enable.value = "1";
-				shadeHandle("1");
-				applyRule();
-			}
+			if(policy_status.TM == 0 || policy_status.TM_time == ''){
+                const policyModal = new PolicyModalComponent({
+                    policy: "TM",
+                    agreeCallback: eula_confirm,
+                    disagreeCallback: cancel
+                });
+                policyModal.show();
+            }else{
+                eula_confirm();
+            }
 		}
 		else
 			cancel();

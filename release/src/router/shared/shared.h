@@ -70,6 +70,10 @@
 #include "vpn_utils.h"
 #endif
 
+#if defined(RTCONFIG_OOKLA) || defined(RTCONFIG_OOKLA_LITE)
+#include "ookla_common.h"
+#endif
+
 #if defined(RTCONFIG_PTHSAFE_POPEN)
 #if defined(RTCONFIG_QCA)
 #define	popen	PS_popen
@@ -607,6 +611,7 @@ enum conndiagEvent {
 #define RAST_CANDIDATE_AP_RCPI	"AP_RCPI"
 #define RAST_AP_TARGET_MAC "AP_TARGET_MAC"
 #define RAST_AP_TARGET_CH "AP_TARGET_CH"
+#define RAST_BEACON_HAS_REPORTED "STA_REPORTED"
 #ifdef RTCONFIG_CONN_EVENT_TO_EX_AP
 #define RAST_STA_EX_AP_IP	"STA_EX_AP_IP"
 #endif
@@ -615,6 +620,7 @@ enum conndiagEvent {
 #define RAST_TRIGGER_STA_AP_BAND_BIND "TRIGGER_STA_AP_BAND_BIND"
 #define RAST_JVALUE_BAND_2G "2"
 #define RAST_JVALUE_BAND_5G "1"
+#define RAST_JVALUE_BAND_6G "4"
 #define RAST_BLOCK_TIME	"BLOCK_TIME"
 #define RAST_DEF_BLOCK_TIME	3
 
@@ -1882,7 +1888,10 @@ static inline int __re_mode(int sw_mode) {
 static inline int re_mode(void) {
 	return __re_mode(sw_mode());
 }
-
+#else
+static inline int re_mode(void) {
+	return aimesh_re_node();
+}
 #endif
 
 static inline int client_mode(void)
@@ -3298,6 +3307,7 @@ extern int isValidEnableOption(const char* option, int range);
 extern int isValid_digit_string(const char *string);
 extern int is_valid_hostname(const char *name);
 extern int is_valid_domainname(const char *name);
+extern int is_valid_ifname(const char *name);
 extern char *get_ddns_hostname(void);
 extern int get_ispctrl();
 extern unsigned short get_extend_cap();
@@ -4256,6 +4266,7 @@ extern int invalid_nvram_get_program(char *name);
 extern int invalid_program_check(void);
 extern char *str_to_md5(const char *string, int length, char *out);
 #endif
+extern void c(char *buf, size_t len, ...);
 
 /* amas_utils.c */
 #ifdef RTCONFIG_AMAS
@@ -4330,6 +4341,7 @@ extern void deauth_guest_sta(char *, char *);
 #ifdef RTCONFIG_CFGSYNC
 #define MAX_RELIST_NUM	9
 #define	CFGSYNC_GROUPID_LEN	CKN_STR32
+#define	CFGSYNC_KEY_LEN	CKN_STR32
 #define CLIENT_STALIST_JSON_PATH	"/tmp/stalist.json"
 #define CFG_RELIST_FILE		"/tmp/cfg_relist"
 #define CFG_RELIST_X_FILE		"/tmp/cfg_relist_x"
@@ -4708,6 +4720,7 @@ enum {
 	CDIAG_BW_MAX	= 6
 };
 
+#define SAFE_FREE(x)	if(x) {free(x); x=NULL;}
 #ifdef RTCONFIG_TPVPN
 // tpvpn.c
 enum {
@@ -4747,6 +4760,45 @@ int check_pkgtb_boardid(char *ptr_pkgtb);
 
 extern char *make_salt(char *scheme_id, char *buf, size_t size);
 extern int asus_openssl_crypt(char *key, char *salt, char *out, int out_len);
+
+enum{
+	ASUS_NV_PP_1 = 1,
+	ASUS_NV_PP_2,
+	ASUS_NV_PP_3,
+	ASUS_NV_PP_4,
+	ASUS_NV_PP_5,
+	ASUS_NV_PP_6,
+	ASUS_NV_PP_7,
+	ASUS_NV_PP_8,
+	ASUS_NV_PP_9,
+	ASUS_NV_PP_10,
+	ASUS_NV_PP_11,
+	ASUS_NV_PP_MAX
+};
+
+enum{
+	ASUS_PP_AUTOUPGRADE,
+	ASUS_PP_ASD,
+	ASUS_PP_AHS,
+	ASUS_PP_ACCOUNT_BINDING,
+	ASUS_PP_CONFIG_TRANSFER,
+	ASUS_PP_DDNS,
+	ASUS_PP_MAX,
+};
+
+struct ASUS_PP_table {
+	char *name;
+	char *version;
+	int id;
+};
+extern struct ASUS_PP_table ASUS_PP_t[];
+
+extern int webapi_get_b(const int id, char *buf, size_t len);
+extern int get_ASUS_privacy_policy_state(const int id);
+extern int get_ASUS_privacy_policy(void);
+extern int get_ASUS_privacy_policy_ver(const int id);
+extern char *rfctime(const time_t *timep, char *ts_string, int len);
+extern void update_ntp_ts(time_t bf_time, int ntp_diff_ts);
 extern int validate_rc_service(const char *value);
 extern int adjust_62_nv_list(char *name);
 
@@ -4773,6 +4825,12 @@ static inline int can_run_router_boost(void)
 			);
 }
 #endif //RTCONFIG_ROUTERBOOST
+extern int is_safe_app_name(const char *app_name);
+
+extern int safe_do_system(const char *fmt, ...);
+extern int safe_fork_do_system(const char *fmt, ...);
+extern int safe_do_system_to_file(const char *outfile, int append, const char *fmt, ...);
+extern int check_allow_nvram_caller(const char *name);
 
 #if defined(RTCONFIG_SWRT_I2CLED)
 enum {

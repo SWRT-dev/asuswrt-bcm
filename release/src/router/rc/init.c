@@ -124,6 +124,10 @@
 
 #include <webapi.h>
 
+#ifdef RTCONFIG_TCODE
+extern int noasusddns(void);
+#endif
+
 static int fatalsigs[] = {
 	SIGILL,
 	SIGABRT,
@@ -866,7 +870,7 @@ wl_defaults(void)
 #elif defined(RTCONFIG_QCA)
 #elif defined(RTCONFIG_REALTEK)
 				nvram_set(strcat_r(prefix, "maxassoc", tmp), "31");
-#else
+#elif !defined(CONFIG_BCMWL5)
 				nvram_set(strcat_r(prefix, "maxassoc", tmp), "128");
 #endif
 				nvram_set(strcat_r(prefix, "mode", tmp), "ap");
@@ -1652,7 +1656,7 @@ misc_defaults(int restore_defaults)
 	// only be unset at boot. }
 
 #ifndef RTCONFIG_INTERNAL_GOBI
-	int sim_num = atoi(nvram_safe_get("modem_sim_num"));
+	int sim_num = safe_atoi(nvram_safe_get("modem_sim_num"));
 	for(i = 1; i <= sim_num; ++i){
 		snprintf(prefix, 32, "modem_sim_imsi%d", i);
 		nvram_unset(prefix);
@@ -3708,7 +3712,7 @@ int init_nvram(void)
 	int usb_usb3 __attribute__((unused)) = 0;
 #ifdef RTCONFIG_USB
 #ifdef RTCONFIG_USB_XHCI
-	usb_usb3 = atoi(nvram_get("usb_usb3")? : nvram_default_get("usb_usb3")? : "0");
+	usb_usb3 = safe_atoi(nvram_get("usb_usb3")? : nvram_default_get("usb_usb3")? : "0");
 #endif
 #endif
 
@@ -19419,7 +19423,7 @@ build_ifnames(char *type, char *names, int *size)
 			if (!strncmp(name, "wl", 2)) {
 				if (wl_probe(ifr.ifr_name) ||
 				    wl_ioctl(ifr.ifr_name, WLC_GET_INSTANCE, &unit, sizeof(unit)) ||
-				    unit != atoi(&name[2]))
+				    unit != safe_atoi(&name[2]))
 					continue;
 			}
 			/* et/il: use mac addr to identify et/il */
@@ -19557,7 +19561,7 @@ fa_mode_init()
 {
 	fa_mode_adjust();
 
-	fa_mode = atoi(nvram_safe_get("ctf_fa_mode"));
+	fa_mode = safe_atoi(nvram_safe_get("ctf_fa_mode"));
 	switch (fa_mode) {
 		case CTF_FA_BYPASS:
 		case CTF_FA_NORMAL:
@@ -19715,9 +19719,9 @@ doSystem("dd if=/dev/mtdblock2 of=/tmp/wifi1.caldata bs=32 count=377 skip=640");
 static void start_hw_wdt(void)
 {
 #if defined(RTCONFIG_HND_ROUTER_AX_675X) || defined(RTCONFIG_HND_ROUTER_AX_6756)
-	int wdt = nvram_get("watchdog_new") ? atoi(nvram_safe_get("watchdog_new")) : atoi(nvram_default_get("watchdog_new"));
+	int wdt = nvram_get("watchdog_new") ? safe_atoi(nvram_safe_get("watchdog_new")) : safe_atoi(nvram_default_get("watchdog_new"));
 #else
-	int wdt = nvram_get("watchdog") ? atoi(nvram_safe_get("watchdog")) : atoi(nvram_default_get("watchdog"));
+	int wdt = nvram_get("watchdog") ? safe_atoi(nvram_safe_get("watchdog")) : safe_atoi(nvram_default_get("watchdog"));
 #endif
 
 	/* arm the hw watchdog timer */
@@ -20621,7 +20625,7 @@ def_boot_reinit:
 {
 	extern void usb3_enable(int en);
 	if (nvram_get("usb_usb3")) {
-		usb3_enable(atoi(nvram_get("usb_usb3")));
+		usb3_enable(safe_atoi(nvram_get("usb_usb3")));
 	}
 }
 #endif
@@ -21389,6 +21393,8 @@ logmessage("ATE", "boot/continue fail= %d/%d\n", nvram_get_int("Ate_boot_fail"),
 				lanaccess_wl();
 #endif
 			}
+
+			check_wlx_nband_type();
 #ifdef RTCONFIG_TR069
 			tr_switch_wan_line(WAN_UNIT_FIRST);
 #endif
@@ -21598,6 +21604,12 @@ _dprintf("%s %d turnning on power on ethernet here\n", __func__, __LINE__);
 			BT_chip_reset(1);	// let BT go
 #endif	/* RTCONFIG_BT_CONN */
 #endif	/* RTCONFIG_USB */
+
+#ifdef GTAXE16000
+			_dprintf("WAR: Reset external PHY");
+			reset_ext_phy();
+#endif
+
 
 			if (nvram_match("Ate_power_on_off_enable", "1")) {
 				dev_fail = nvram_get_int("Ate_dev_fail");

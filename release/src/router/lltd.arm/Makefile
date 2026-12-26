@@ -2,6 +2,15 @@ include ../common.mak
 
 include $(SRCBASE)/.config
 
+# HND_ROUTER_LEGACY: set to y when pwd contains an exact path component of either
+# "src-rt-5.02hnd" or "src-rt-5.02axhnd" (must match the whole directory name,
+# not a prefix such as "src-rt-5.02axhnd.675x"). The surrounding slashes anchor
+# the match to a complete path segment; "\.02" escapes the dot and "\(ax\)\?"
+# accepts both the hnd and axhnd variants.
+ifeq ($(origin HND_ROUTER_LEGACY), undefined)
+export HND_ROUTER_LEGACY := $(if $(shell pwd | grep -e '/src-rt-5\.02\(ax\)\?hnd/'),y,)
+endif
+
 model = $(subst -,,$(subst +,P,$(BUILD_NAME)))
 modelstr = $(shell echo $(model) | tr '[:upper:]' '[:lower:]')
 
@@ -12,10 +21,10 @@ install: all
 ifneq ($(HND_ROUTER),y)
 	install lld2d $(INSTALLDIR)/usr/sbin
 else
-ifeq ($(or $(HND_ROUTER_AX_675X),$(HND_ROUTER_AX_6710),$(RTCONFIG_BCM_502L07P2)),y)
-	install lld2d.6755axhnd $(INSTALLDIR)/usr/sbin/lld2d
-else
+ifeq ($(HND_ROUTER_LEGACY),y)
 	install lld2d.hnd $(INSTALLDIR)/usr/sbin/lld2d
+else
+	install lld2d.6755axhnd.patched $(INSTALLDIR)/usr/sbin/lld2d
 endif
 endif
 ifeq ($(BUILD_NAME),RT-AC3200)
@@ -92,6 +101,9 @@ else ifeq ($(BUILD_NAME), RT-AX56_XD4)
 else ifeq ($(BUILD_NAME), XD4PRO)
 	install icon.xd4pro.ico $(INSTALLDIR)/usr/sbin/icon.ico
 	install icon.large.xd4pro.ico $(INSTALLDIR)/usr/sbin/icon.large.ico
+else ifeq ($(BUILD_NAME), XC5)
+	install icon.xc5.ico $(INSTALLDIR)/usr/sbin/icon.ico
+	install icon.large.xc5.ico $(INSTALLDIR)/usr/sbin/icon.large.ico
 else ifeq ($(BUILD_NAME), CT-AX56_XD4)
 	install icon.ctax56_xd4.ico $(INSTALLDIR)/usr/sbin/icon.ico
 	install icon.large.ctax56_xd4.ico $(INSTALLDIR)/usr/sbin/icon.large.ico
@@ -153,7 +165,10 @@ else ifeq ($(BUILD_NAME), GT-AX6000)
 	install icon.large.gtax6000_eva.ico $(INSTALLDIR)/usr/sbin/icon_eva.large.ico
 else ifeq ($(BUILD_NAME), GT10)
 	install icon.gt10.ico $(INSTALLDIR)/usr/sbin/icon.ico
-	install icon.large.gt10.ico $(INSTALLDIR)/usr/sbin/icon.large.ico	
+	install icon.large.gt10.ico $(INSTALLDIR)/usr/sbin/icon.large.ico
+else ifeq ($(BUILD_NAME), RTAX9000)
+	install icon.rtax9000.ico $(INSTALLDIR)/usr/sbin/icon.ico
+	install icon.large.rtax9000.ico $(INSTALLDIR)/usr/sbin/icon.large.ico
 else
 	install icon.$(modelstr).ico $(INSTALLDIR)/usr/sbin/icon.ico
 	install icon.large.$(modelstr).ico $(INSTALLDIR)/usr/sbin/icon.large.ico

@@ -1902,17 +1902,17 @@ void init_basic_data()
 
     while(1) {
 
-        if (nvram_get_int("ASUS_EULA") == 0)
-        {
-            sleep(30);
-            continue;
-        }
-
         ready_count++;
 
         int ntp_ready = nvram_get_int("ntp_ready");
 
         int link_internet = nvram_get_int("link_internet"); // 2 -> connected
+
+        if (!IS_EULA_OR_PPV2_SIGNED())
+        {
+            sleep(30);
+            continue;
+        }
 
         if((ntp_ready == 1) && (link_internet == 2)) {
             Cdbg(APP_DBG, "waiting ntp_ready -> %d, link_internet -> %d", ntp_ready, link_internet);
@@ -1963,7 +1963,7 @@ void init_basic_data()
         snprintf(awsiot_endpoint, sizeof(awsiot_endpoint), "%s", nvram_safe_get("awsiotendpoint"));
         snprintf(awsiot_clientid, sizeof(awsiot_clientid), "%s", nvram_safe_get("awsiotclientid"));
 
-        if( (strlen(awsiot_endpoint) > 2) &&  (strlen(awsiot_clientid) > 2) ) {
+        if( (strlen(awsiot_endpoint) > 2) &&  (strlen(awsiot_clientid) > 2) && (get_ASUS_privacy_policy_state(ASUS_PP_ACCOUNT_BINDING) ==1 ) ) {
             LogInfo( ( "Get awsiot_endpoint -> %s, awsiot_clientid -> %s", awsiot_endpoint, awsiot_clientid) );
             Cdbg(APP_DBG, "Get awsiot_endpoint -> %s, awsiot_clientid -> %s", awsiot_endpoint, awsiot_clientid);
             break;
@@ -2156,19 +2156,18 @@ int run_subscribe_topic(MQTTContext_t * pMqttContext, bool * pMqttSessionEstabli
     do {
         while_count++;
 
-        if (nvram_get_int("ASUS_EULA") == 0)
-        {
-            //- EULA level is not allow and exit awsiot.
-            Cdbg(APP_DBG, "EULA level is not allow and exit awsiot.");
-            returnStatus = EXIT_AWSIOT;
-            break;
-        }
-
         if(publish_running) {
             sleep( WAITING_PUBLISHES_SECONDS );
             continue;
         }
 
+        if (!IS_EULA_OR_PPV2_SIGNED())
+        {
+            //- EULA level is not allow and exit awsiot.
+            Cdbg(APP_DBG, "run_subscribe_topic() EULA level is not allow and exit awsiot.");
+            returnStatus = EXIT_AWSIOT;
+            break;
+        }
         mqttStatus = MQTT_ProcessLoop( pMqttContext, MQTT_PROCESS_LOOP_TIMEOUT_MS );
 
         if( mqttStatus != MQTTSuccess )
@@ -2514,6 +2513,12 @@ int main( int argc, char ** argv )
             //     break;
             // }
 
+            if (!IS_EULA_OR_PPV2_SIGNED())
+            {
+                //- EULA level is not allow and exit awsiot.
+                Cdbg(APP_DBG, "main() EULA level is not allow and exit awsiot.");
+                break;
+            }
             Cdbg(APP_DBG, "Openssl disconnect, Short delay before starting the next iteration....");
             sleep( MQTT_SUBPUB_LOOP_DELAY_SECONDS );
         }

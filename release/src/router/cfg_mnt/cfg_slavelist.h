@@ -126,6 +126,10 @@ extern void cm_reorganizeReList();
 #ifdef RTCONFIG_AMAS_CENTRAL_CONTROL
 extern void cm_updateReObList(char *reMac, int action, int commit);
 #endif
+extern int cm_checkReKeyListExist(char *mac);
+extern void cm_updateReKeyList(char *mac, int action);
+extern int cm_checkJoinData(unsigned char *msg, int role);
+extern int cm_checkKeyData(unsigned char *msg, char *key);
 
 #endif /* __CFG_SLAVELIST_H__ */
 /* End of cfg_slavelist.h */

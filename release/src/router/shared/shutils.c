@@ -167,14 +167,18 @@ char *
 fd2str(int fd)
 {
 	char *buf = NULL;
-	size_t count = 0, n;
+	size_t count = 0;
+	ssize_t n;
 
 	do {
 		buf = realloc(buf, count + 512);
 		n = read(fd, buf + count, 512);
-		if (n < 0) {
-			free(buf);
-			buf = NULL;
+		if (n <= 0) {
+			if (n < 0) {
+				free(buf);
+				buf = NULL;
+			}
+			break;
 		}
 		count += n;
 	} while (n == 512);
@@ -275,8 +279,7 @@ int _eval(char *const argv[], const char *path, int timeout, int *ppid)
 	setenv("USER", nvram_get("http_username")? : "admin", 1);
 #endif
 #ifdef HND_ROUTER
-	p = nvram_safe_get("env_path");
-	snprintf(s, sizeof(s), "%s%s/sbin:/bin:/usr/sbin:/usr/bin:/opt/sbin:/opt/bin", *p ? p : "", *p ? ":" : "");
+	snprintf(s, sizeof(s), "/sbin:/bin:/usr/sbin:/usr/bin:/opt/sbin:/opt/bin");
 	p = getenv("PATH");
 	if (p == NULL || strcmp(p, s) != 0)
 		setenv("PATH", s, 1);
@@ -380,8 +383,7 @@ EXIT:
 
 	// execute command
 #ifndef HND_ROUTER
-	p = nvram_safe_get("env_path");
-	snprintf(s, sizeof(s), "%s%s/sbin:/bin:/usr/sbin:/usr/bin:/opt/sbin:/opt/bin", *p ? p : "", *p ? ":" : "");
+	snprintf(s, sizeof(s), "/sbin:/bin:/usr/sbin:/usr/bin:/opt/sbin:/opt/bin");
 	p = getenv("PATH");
 	if (p == NULL || strcmp(p, s) != 0)
 		setenv("PATH", s, 1);
@@ -2794,7 +2796,7 @@ found_next:
 }
 
 #ifdef CONFIG_BCMWL5
-void retrieve_static_maclist_from_nvram(int idx,struct maclist *maclist,int maclist_buf_size)
+void retrieve_static_maclist_from_nvram(int idx,int vidx,struct maclist *maclist,int maclist_buf_size)
 {
 	char prefix[16]={0};
 	struct ether_addr *ea;
@@ -2812,12 +2814,17 @@ void retrieve_static_maclist_from_nvram(int idx,struct maclist *maclist,int macl
 
 	if(!maclist) return;
 
+	if (vidx>0) {
+		snprintf(prefix, sizeof(prefix), "wl%d.%d_", idx, vidx);
+	}
+	else {
 #ifdef RTCONFIG_AMAS
-	if (nvram_get_int("re_mode") == 1)
-		snprintf(prefix, sizeof(prefix), "wl%d.1_", idx);
-	else
+		if (nvram_get_int("re_mode") == 1)
+			snprintf(prefix, sizeof(prefix), "wl%d.1_", idx);
+		else
 #endif
-	snprintf(prefix,16,"wl%d_",idx);
+		snprintf(prefix, sizeof(prefix), "wl%d_", idx);
+	}
 
 #ifdef RTCONFIG_AMAS
 	if (is_cfg_relist_exist())

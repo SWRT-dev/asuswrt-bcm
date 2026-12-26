@@ -22,6 +22,7 @@
 */
 
 #include "rc.h"
+#include <shutils.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -996,6 +997,10 @@ static int start_tqos(void)
 	obw = strtoul(nvram_safe_get("qos_obw"), NULL, 10);
 	if(ibw==0||obw==0) return -1;
 
+	char wan[IFNAMSIZ];
+	strlcpy(wan, get_wan_ifname(wan_primary_ifunit()), sizeof(wan));
+	if (!is_valid_ifname(wan)) return -1;
+
 	if((f = fopen(qosfn, "w")) == NULL) return -2;
 
 	QOSDBG("[qos] tc START!\n");
@@ -1049,7 +1054,7 @@ static int start_tqos(void)
 		"# upload 1:1\n"
 		"\t$TCA parent 1: classid 1:1 htb rate %ukbit ceil %ukbit %s\n" ,
 			qsched,
-			get_wan_ifname(wan_primary_ifunit()), // judge WAN interface
+			wan, // judge WAN interface
 			(nvram_get_int("qos_default") + 1) * 10,
 #ifdef CLS_ACT
 			(nvram_get_int("qos_default") + 1) * 10,
@@ -1419,6 +1424,10 @@ static int start_bandwidth_limiter(void)
 	qsched = "sfq perturb 10";
 #endif
 
+	char wan[IFNAMSIZ];
+	strlcpy(wan, get_wan_ifname(wan_primary_ifunit()), sizeof(wan));
+	if (!is_valid_ifname(wan)) return -1;
+
 	if ((f = fopen(qosfn, "w")) == NULL) return -2;
 	fprintf(f,
 		"#!/bin/sh\n"
@@ -1445,7 +1454,7 @@ static int start_bandwidth_limiter(void)
 		"\t$TQAU root handle 2: htb\n"
 		"\t$TCAU parent 2: classid 2:1 htb rate 10240000kbit\n"
 		, qsched
-		, get_wan_ifname(wan_primary_ifunit())
+		, wan
 	);
 	// access router : mark 9
 	// default : 10Gbps
@@ -1471,7 +1480,7 @@ static int start_bandwidth_limiter(void)
 	*/
 
 	g = buf = strdup(nvram_safe_get("qos_bw_rulelist"));
-	if(!validate_apply_input_value(g, "qos_bw_rulelist"))
+	if(!validate_apply_input_value("qos_bw_rulelist", g))
 		goto QOS_BW_END;
 
 	while (g) {
@@ -1821,7 +1830,7 @@ static int nvfgn_GetQoSChannelPort(char *str)
 		if ((p = strsep(&g, "<")) == NULL) break;
 		if ((vstrsep(p, ">", &type, &proto, &port)) != 3) continue;
 		if (!strcmp(str, type)) {
-			ret = atoi(port);
+			ret = safe_atoi(port);
 			break;
 		}
 	}
@@ -1853,6 +1862,10 @@ static int start_GeForce_QoS(void)
 	if (ibw_re < 1024 && ibw_re != 0) ibw_re = 1024;
 	if (obw_re < 1024 && obw_re != 0) obw_re = 1024;
 
+	char wan[IFNAMSIZ];
+	strlcpy(wan, get_wan_ifname(wan_primary_ifunit()), sizeof(wan));
+	if (!is_valid_ifname(wan)) return -1;
+
 	if ((f = fopen(qosfn, "w")) == NULL) return -2;
 	fprintf(f,
 		"#!/bin/sh\n"
@@ -1867,7 +1880,7 @@ static int start_GeForce_QoS(void)
 		"TCA=\"tc class add dev $LAN\"\n"
 		"TFA=\"tc filter add dev $LAN\"\n"
 		"\n"
-		, get_wan_ifname(wan_primary_ifunit())
+		, wan
 		, nvram_safe_get("lan_ifname")
 	);
 
@@ -2063,6 +2076,10 @@ static int start_RouterBoost_QoS(void)
 	if (ibw < 1024 && ibw != 0) ibw = 1024;
 	if (obw < 1024 && obw != 0) obw = 1024;
 	
+	char wan[IFNAMSIZ];
+	strlcpy(wan, get_wan_ifname(wan_primary_ifunit()), sizeof(wan));
+	if (!is_valid_ifname(wan)) return -1;
+
 	if ((f = fopen(qosfn, "w")) == NULL) return -2;
 	fprintf(f,
 		"#!/bin/sh\n"
@@ -2077,7 +2094,7 @@ static int start_RouterBoost_QoS(void)
 		"TCA=\"tc class add dev $LAN\"\n"
 		"TFA=\"tc filter add dev $LAN\"\n"
 		"\n"
-		, get_wan_ifname(wan_primary_ifunit())
+		, wan
 		, nvram_safe_get("lan_ifname")
 	);
 
@@ -2395,9 +2412,9 @@ static int start_rog_qos()
 	qsched = "sfq perturb 10";
 #endif
 
-	if((f = fopen(qosfn, "w")) == NULL) return -2;
-
 	strlcpy(wan, get_wan_ifname(wan_primary_ifunit()), sizeof(wan));
+	if (!is_valid_ifname(wan)) return -1;
+	if((f = fopen(qosfn, "w")) == NULL) return -2;
 
 	/* Create top-level /tmp/qos */
 	QOSDBG("[qos] tc START!\n");
@@ -2592,3 +2609,4 @@ void ForceDisableWLan_bw(void)
 	}
 	QOSDBG("[BWLIT] ALL Guest Netwok of Bandwidth Limiter has been Didabled.\n");
 }
+

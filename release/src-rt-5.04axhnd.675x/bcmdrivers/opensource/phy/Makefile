@@ -149,9 +149,9 @@ endif
 ifneq ($(findstring _$(strip $(BRCM_CHIP))_,_63138_63148_4908_63158_63178_47622_63146_4912_6813_6756_),)
     DRV_OBJS += mac_drv.o
     DRV_OBJS += bus_drv.o
-    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv.c),phy_drv.o,prebuilt/phy_drv_4912.o)
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv.c),phy_drv.o,prebuilt/phy_drv.o)
     DRV_OBJS += phy_drv_mii.o
-    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv_brcm.c),phy_drv_brcm.o,prebuilt/phy_drv_brcm_4912.o)
+    DRV_OBJS += $(if $(wildcard $(CUR_DIR)/phy_drv_brcm.c),phy_drv_brcm.o,prebuilt/phy_drv_brcm.o)
     DRV_OBJS += dt_access.o
     DRV_OBJS += dt_parsing.o
     DRV_OBJS += phy_drv_crossbar.o
@@ -393,7 +393,7 @@ ifeq ($(strip ${BRCM_CHIP}),6756)
     DRV_OBJS += phy_drv_dsl_848xx.o
     DRV_OBJS += phy_drv_6756class_serdes.o
     DRV_OBJS += phy_drv_ext3.o
-    DRV_OBJS += $(if $(wildcard gpy211.c),gpy211.o,prebuilt/gpy211_6756.o)
+    DRV_OBJS += $(if $(wildcard gpy211.c),gpy211.o,prebuilt/gpy211.o)
     DRV_OBJS += phy_mac_sec.o
     DRV_OBJS += phy_mac_sec_list.o
     DRV_OBJS += sha256.o

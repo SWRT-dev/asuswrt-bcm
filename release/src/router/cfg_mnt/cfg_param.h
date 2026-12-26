@@ -2,55 +2,56 @@
 #define __CFG_PARAM_H__
 
 /* parameter list table */
-#if defined(BIT)
-#undef BIT
+#if defined(BIT_ULL)
+#undef BIT_ULL
 #endif
-#define BIT(x)	((1 << x))
+#define BIT_ULL(x) (x + 1)
 
 /* feature */
-#define FT_WIRELESS	BIT(0)
-#define FT_LOGIN	BIT(1)
-#define FT_TIME		BIT(2)
-#define FT_MISC		BIT(3)
-#define FT_LOGGER		BIT(4)
-#define FT_FEEDBACK		BIT(5)
-#define FT_DIAGNOSTIC	BIT(6)
-#define FT_BACKHAULCTRL	BIT(7)
+#define FT_WIRELESS	BIT_ULL(0)
+#define FT_LOGIN	BIT_ULL(1)
+#define FT_TIME		BIT_ULL(2)
+#define FT_MISC		BIT_ULL(3)
+#define FT_LOGGER		BIT_ULL(4)
+#define FT_FEEDBACK		BIT_ULL(5)
+#define FT_DIAGNOSTIC	BIT_ULL(6)
+#define FT_BACKHAULCTRL	BIT_ULL(7)
 
-#define FT_REGION	BIT(8)	/* system reboot */
-#define FT_CENTRAL_LED		BIT(9)
+#define FT_REGION	BIT_ULL(8)	/* system reboot */
+#define FT_CENTRAL_LED		BIT_ULL(9)
 
 #if defined(MAPAC2200) || defined(RTAC95U)
-#define FT_BHBLOCK	BIT(10)	/* normal client blocking in backhaul */
+#define FT_BHBLOCK	BIT_ULL(10)	/* normal client blocking in backhaul */
 #endif
 #ifdef RTCONFIG_WIFI_SON
-#define FT_SPCMD	BIT(11)	/* special command */
+#define FT_SPCMD	BIT_ULL(11)	/* special command */
 #endif
-#define FT_LP55XX_LED	BIT(12)	/* control lp55xx led */
-#define FT_LINK_AGGREGATION    BIT(13) /* link aggregation */
-#define FT_CTRL_LED		BIT(14)
-#define FT_AURARGB		BIT(15)
+#define FT_LP55XX_LED	BIT_ULL(12)	/* control lp55xx led */
+#define FT_LINK_AGGREGATION    BIT_ULL(13) /* link aggregation */
+#define FT_CTRL_LED		BIT_ULL(14)
+#define FT_AURARGB		BIT_ULL(15)
 #if defined(RTCONFIG_STA_AP_BAND_BIND)
-#define FT_STA_BIND_AP		BIT(16)
+#define FT_STA_BIND_AP		BIT_ULL(16)
 #endif
 #ifdef RTCONFIG_DWB
-#define FT_DWBCTRL	BIT(17) /* DWB feature */
+#define FT_DWBCTRL	BIT_ULL(17) /* DWB feature */
 #endif
 #ifdef RTCONFIG_BHCOST_OPT
-#define	FT_PREFERAP	BIT(18)  /* Prefer AP feature */
+#define	FT_PREFERAP	BIT_ULL(18)  /* Prefer AP feature */
 #endif
 #if defined(RTCONFIG_FANCTRL)
-#define FT_FANCTRL		BIT(19)
+#define FT_FANCTRL		BIT_ULL(19)
 #endif
 #ifdef RTCONFIG_AMAS_WGN
-#define FT_BW_LIMIT BIT(20) /* Bandwidth limiter for guest network feature */
+#define FT_BW_LIMIT BIT_ULL(20) /* Bandwidth limiter for guest network feature */
 #endif
-#define FT_PLC_MASTER BIT(21)
-#define FT_LOCAL_ACCESS	BIT(22)
+#define FT_PLC_MASTER BIT_ULL(21)
+#define FT_LOCAL_ACCESS	BIT_ULL(22)
 #ifdef RTCONFIG_AMAS_SYNC_LEDG
-#define FT_LEDG	BIT(23)
+#define FT_LEDG	BIT_ULL(23)
 #endif
-#define FT_MOCA	BIT(25)
+#define FT_MOCA   BIT_ULL(33)
+#define FT_PRIVACY_POLICY   BIT_ULL(34)
 
 /* service */
 #define RESTART_WIRELESS		"restart_wireless"
@@ -136,6 +137,7 @@ static struct feature_mapping_s feature_mapping_list[] __attribute__ ((unused)) 
 	{ "ledg", 	FT_LEDG,	RESTART_LEDG },
 #endif
 	{ "moca", 	FT_MOCA,	MOCA_SET_PRIVACY },
+	{ "privacy_policy",	FT_PRIVACY_POLICY,	NULL },
 	{ NULL, 0, NULL }
 };
 
@@ -398,7 +400,7 @@ enum {
 	SUBFT_RB_ENABLE,
 #endif
 	SUBFT_GENCERT,
-
+	SUBFT_PRIVACY_POLICY,
 	SUBFT_MAX
 };
 
@@ -656,6 +658,7 @@ static struct subfeature_mapping_s subfeature_mapping_list[] __attribute__ ((unu
 	/* ledg */
 	{ "re_rb_enable", SUBFT_RB_ENABLE, FT_WIRELESS },
 #endif
+	{ "privacy_policy",	SUBFT_PRIVACY_POLICY,	FT_PRIVACY_POLICY },
 	/* END */
 	{ NULL, 0, 0}
 };

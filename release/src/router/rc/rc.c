@@ -5,6 +5,7 @@
 
 */
 #include "rc.h"
+#include <shutils.h>
 #include "interface.h"
 #include <sys/time.h>
 #include <sys/types.h>
@@ -482,7 +483,7 @@ static int rctest_main(int argc, char *argv[])
 		printf("Get Phy status:%d\n", GetPhyStatus(0, NULL));
 	}
 	else if (strcmp(argv[1], "GetExtPhyStatus")==0) {
-		printf("Get Ext Phy status:%d\n", GetPhyStatus(atoi(argv[2]), NULL));
+		printf("Get Ext Phy status:%d\n", GetPhyStatus(safe_atoi(argv[2]), NULL));
 	}
 #ifdef CONFIG_BCMWL5
 	else if(strcmp(argv[1], "frdwa")==0){
@@ -578,12 +579,12 @@ static int rctest_main(int argc, char *argv[])
 #endif
 	else if (strcmp(argv[1], "get_phy_status")==0) {
 		int mask;
-		mask = atoi(argv[2]);
+		mask = safe_atoi(argv[2]);
 		TRACE_PT("debug for phy_status %x\n", get_phy_status(mask));
 	}
 	else if (strcmp(argv[1], "get_phy_speed")==0) {
 		int mask;
-		mask = atoi(argv[2]);
+		mask = safe_atoi(argv[2]);
 		TRACE_PT("debug for phy_speed %x\n", get_phy_speed(mask));
 	}
 	else if (strcmp(argv[1], "dumpx")==0) {
@@ -615,8 +616,8 @@ static int rctest_main(int argc, char *argv[])
 	else if (strcmp(argv[1], "cled")==0) {
 		unsigned int led, mode;
 
-		led = atoi(argv[2]);
-		mode = atoi(argv[3]);
+		led = safe_atoi(argv[2]);
+		mode = safe_atoi(argv[3]);
 		_dprintf("Set Cled %d as %d\n", led, mode);
 #if defined(RPAX56) || defined(RPAX58)
 		rc_bcm_cled_ctrl(led, mode);
@@ -628,8 +629,8 @@ static int rctest_main(int argc, char *argv[])
 	else if (strcmp(argv[1], "cled_white")==0) {
 		unsigned int led, mode;
 
-		led = atoi(argv[2]);
-		mode = atoi(argv[3]);
+		led = safe_atoi(argv[2]);
+		mode = safe_atoi(argv[3]);
 		_dprintf("set Cled_WHITE %d as %d\n", led, mode);
 		bcm_cled_ctrl_single_white(led, mode);
 	}
@@ -715,7 +716,7 @@ static int rctest_main(int argc, char *argv[])
 #endif
 	else if (strcmp(argv[1], "lanports_ctrl")==0) {
 		int val;
-		val = atoi(argv[2]);
+		val = safe_atoi(argv[2]);
 		_dprintf("Lan ctrl %d\n", lanport_ctrl(val));
 	}
 	else if (strcmp(argv[1], "handle_notifications")==0) {
@@ -754,13 +755,13 @@ static int rctest_main(int argc, char *argv[])
 	}
 #endif
         else if (strcmp(argv[1], "getbw") == 0) {
-                int unit = atoi(argv[2]);
+                int unit = safe_atoi(argv[2]);
                 int bw = wl_get_bw(unit);
                 printf("get wl_bw of unit_%d=%d\n", unit, bw);
         }
 #ifdef HND_ROUTER
 	else if (strcmp(argv[1], "ptest")==0) {
-		pt_main(atoi(argv[2]));
+		pt_main(safe_atoi(argv[2]));
 		return 0;
 	}
 	else if (strcmp(argv[1], "forkd")==0) {
@@ -768,9 +769,9 @@ static int rctest_main(int argc, char *argv[])
 		int i, err=0;
 		char *nvp = NULL;
 		clock_t begin, end;
-		int loops = atoi(argv[2])?:2000;
-		int utime = atoi(argv[3])?:0;
-		int no_fork = atoi(argv[4]);
+		int loops = safe_atoi(argv[2])?:2000;
+		int utime = safe_atoi(argv[3])?:0;
+		int no_fork = safe_atoi(argv[4]);
 
 		pid = getpid();
 		if(no_fork) {
@@ -855,9 +856,9 @@ static int rctest_main(int argc, char *argv[])
         	if(nvram_match("acscli2_acs_restart", "1") && !nvram_match("force_restart_acsd2", "1")) {
                 	foreach (word, _acs_restart_ifnames, next) {
                         	snprintf(cmd, sizeof(cmd), "acs_cli2 -i %s acs_restart", word);
+                        	safe_do_system("acs_cli2 -i %s acs_restart", word);
                         	avbl_reset_exclvalid(word);
                         	_dprintf("%s, do %s\n", __func__, cmd);
-                        	system(cmd);
                         	sleep(1);
                 	}
 		}
@@ -1019,81 +1020,6 @@ static int rctest_main(int argc, char *argv[])
 	}
 #endif
 #if defined(RTCONFIG_TUNNEL) && defined(RTCONFIG_ACCOUNT_BINDING)
-	else if (strcmp(argv[1], "aae_refresh_userticket")==0) {
-		char event[AAE_MAX_IPC_PACKET_SIZE];
-		char out[AAE_MAX_IPC_PACKET_SIZE];
-		snprintf(event, sizeof(event), AAE_DDNS_GENERIC_MSG, AAE_EID_DDNS_REFRESH_TOKEN);
-		aae_sendIpcMsgAndWaitResp(MASTIFF_IPC_SOCKET_PATH, event, strlen(event), out, sizeof(out), 10);
-		json_object *root = NULL;
-		json_object *ddnsObj = NULL;
-		json_object *eidObj = NULL;
-		json_object *stsObj = NULL;
-		root = json_tokener_parse((char *)out);
-		json_object_object_get_ex(root, AAE_DDNS_PREFIX, &ddnsObj);
-		json_object_object_get_ex(ddnsObj, AAE_IPC_EVENT_ID, &eidObj);
-		json_object_object_get_ex(ddnsObj, AAE_IPC_STATUS, &stsObj);
-		if (!ddnsObj || !eidObj || !stsObj)
-			printf("Failed to aae_refresh_userticket\n");
-		else {
-			int eid = json_object_get_int(eidObj);
-			const char *status = json_object_get_string(stsObj);
-			if ((eid == AAE_EID_DDNS_REFRESH_TOKEN) && (!strcmp(status, "0")))
-				printf("Success to aae_refresh_userticket\n");
-			else
-				printf("Failed to aae_refresh_userticket\n");
-		}
-		json_object_put(root);
-	}
-	else if (strcmp(argv[1], "aae_refresh_deviceticket")==0) {
-		char event[AAE_MAX_IPC_PACKET_SIZE];
-		char out[AAE_MAX_IPC_PACKET_SIZE];
-		snprintf(event, sizeof(event), AAE_NTC_GENERIC_MSG, AAE_EID_NTC_REFRESH_DEVICE_TICKET);
-		aae_sendIpcMsgAndWaitResp(MASTIFF_IPC_SOCKET_PATH, event, strlen(event), out, sizeof(out), 10);
-		json_object *root = NULL;
-		json_object *ntcObj = NULL;
-		json_object *eidObj = NULL;
-		json_object *stsObj = NULL;
-		root = json_tokener_parse((char *)out);
-		json_object_object_get_ex(root, AAE_NTC_PREFIX, &ntcObj);
-		json_object_object_get_ex(ntcObj, AAE_IPC_EVENT_ID, &eidObj);
-		json_object_object_get_ex(ntcObj, AAE_IPC_STATUS, &stsObj);
-		if (!ntcObj || !eidObj || !stsObj)
-			printf("Failed to aae_refresh_deviceticket\n");
-		else {
-			int eid = json_object_get_int(eidObj);
-			const char *status = json_object_get_string(stsObj);
-			if ((eid == AAE_EID_NTC_REFRESH_DEVICE_TICKET) && (!strcmp(status, "0")))
-				printf("Success to aae_refresh_deviceticket\n");
-			else
-				printf("Failed to aae_refresh_deviceticket\n");
-		}
-		json_object_put(root);
-	}
-	else if (strcmp(argv[1], "aae_send_payload2")==0) {
-		char event[AAE_MAX_IPC_PACKET_SIZE];
-		char out[AAE_MAX_IPC_PACKET_SIZE];
-		snprintf(event, sizeof(event), AAE_HTTPD_PAYLOAD2_MSG, AAE_EID_HTTPD_PAYLOAD2, "{\"oauth_dm_cusid\":\"45a008e300c4e1a7739ac60e14da27854e4c6d6774475be258e7f64e8db33b79\", \"mobile_deviceid\":\"8588309ead48e0a818d3d552c74ef14e\", \"dm_ticket\":\"test\"}");
-		aae_sendIpcMsgAndWaitResp(MASTIFF_IPC_SOCKET_PATH, event, strlen(event), out, sizeof(out), 5);
-		json_object *root = NULL;
-		json_object *httpdObj = NULL;
-		json_object *eidObj = NULL;
-		json_object *stsObj = NULL;
-		root = json_tokener_parse((char *)out);
-		json_object_object_get_ex(root, AAE_HTTPD_PREFIX, &httpdObj);
-		json_object_object_get_ex(httpdObj, AAE_IPC_EVENT_ID, &eidObj);
-		json_object_object_get_ex(httpdObj, AAE_IPC_STATUS, &stsObj);
-		if (!httpdObj || !eidObj || !stsObj)
-			printf("Failed to aae_send_payload2\n");
-		else {
-			int eid = json_object_get_int(eidObj);
-			const char *status = json_object_get_string(stsObj);
-			if ((eid == AAE_EID_HTTPD_PAYLOAD2) && (!strcmp(status, "0")))
-				printf("Success to aae_send_payload2\n");
-			else
-				printf("Failed to aae_send_payload2\n");
-		}
-		json_object_put(root);
-	}
 	else if (strcmp(argv[1], "aae_tunnel_test")==0) {
 		char event[AAE_MAX_IPC_PACKET_SIZE];
 		snprintf(event, sizeof(event), AAE_AWSIOT_TNL_TEST_MSG, EID_AWSIOT_TUNNEL_TEST, (argv[2] ? : "204f0a0bde0b06a1f6fa261f729b2862"));
@@ -1283,22 +1209,22 @@ static int rctest_main(int argc, char *argv[])
 #ifdef CONFIG_BCMWL5
 		else if (strcmp(argv[1], "gpiow") == 0) {
 #ifdef HND_ROUTER
-			if (argc>=4) set_gpio_rc(atoi(argv[2]), atoi(argv[3]));
+			if (argc>=4) set_gpio_rc(safe_atoi(argv[2]), safe_atoi(argv[3]));
 #else
-			if (argc>=4) set_gpio(atoi(argv[2]), atoi(argv[3]));
+			if (argc>=4) set_gpio(safe_atoi(argv[2]), safe_atoi(argv[3]));
 #endif
 		}
 		else if (strcmp(argv[1], "gpior") == 0) {
 #ifdef HND_ROUTER
-			printf("%d\n", get_gpio_rc(atoi(argv[2])));
+			printf("%d\n", get_gpio_rc(safe_atoi(argv[2])));
 #else
-			printf("%d\n", get_gpio(atoi(argv[2])));
+			printf("%d\n", get_gpio(safe_atoi(argv[2])));
 #endif
 		}
 #ifdef HND_ROUTER
 #if defined(RTCONFIG_BONDING) && defined(RTCONFIG_HND_ROUTER_AX)
 		else if (strcmp(argv[1], "get_bonding_port_status") == 0) {
-			int port = atoi(argv[2]);
+			int port = safe_atoi(argv[2]);
 			int ret = 0;
 
 			ret = get_bonding_port_status(port);
@@ -1335,12 +1261,12 @@ static int rctest_main(int argc, char *argv[])
 		} 
 #endif
 		else if (strcmp(argv[1], "gled") == 0) {
-			int gpio = atoi(argv[2]);
+			int gpio = safe_atoi(argv[2]);
 			int act_low = _gpio_active_low(gpio & 0xff);
 			int on = !strcmp(argv[3], "on")?1:0;
 
 			if (argc>=4) {
-				printf("turn %s gpio led %d\n", on?"on":"off", atoi(argv[2]));
+				printf("turn %s gpio led %d\n", on?"on":"off", safe_atoi(argv[2]));
 				set_gpio_rc(gpio, on?(act_low?0:1):(act_low?1:0));	
 			}
 		}
@@ -1355,16 +1281,16 @@ static int rctest_main(int argc, char *argv[])
 		}
 #if defined(RTCONFIG_HND_ROUTER_AX_6756) || defined(RTCONFIG_HND_ROUTER_BE_4916)
 		else if (strcmp(argv[1], "set_chwt") == 0) {
-			acs_set_chwt(atoi(argv[2]));
+			acs_set_chwt(safe_atoi(argv[2]));
 		}
 #endif
 #if 0
 #if defined(EBG19)
 		else if (strcmp(argv[1], "readv") == 0) {
-			read_ext_53134_vlan(atoi(argv[2]));
+			read_ext_53134_vlan(safe_atoi(argv[2]));
 		}
 		else if (strcmp(argv[1], "setv") == 0) {	/* rc setv 500 "ethsw_0 ethsw_1" "ethsw_0 ethsw_1" */
-			int vlanid = atoi(argv[2]);
+			int vlanid = safe_atoi(argv[2]);
 			char *untag_ifnames = argv[3];
 			char *fwd_ifnames = argv[4];
 
@@ -1376,19 +1302,19 @@ static int rctest_main(int argc, char *argv[])
 #endif
 #if defined(TUFAX3000_V2) || defined(RTAXE7800)
 		else if (strcmp(argv[1], "led_53134") == 0) {
-			bcm53134_led_control(atoi(argv[2]));
+			bcm53134_led_control(safe_atoi(argv[2]));
 		}
 #endif
 #endif
 #endif
 #if defined(RTCONFIG_HND_ROUTER_AX_6710) || defined(RTAX58U) || defined(TUFAX3000) || defined(TUFAX5400) || defined(RTAX82U) || defined(RTAX82_XD6) || defined(RTAX82_XD6S) || defined(GSAX3000) || defined(GSAX5400) || defined(BCM6756) || defined(GTAX6000) || defined(RTAX86U_PRO) || defined(BCM6855) || defined(RTAX82U_V2) || defined(TUFAX5400_V2) || defined(RTAX88U_PRO) || defined(XD6_V2) || defined(RTAX5400)
 		else if (strcmp(argv[1], "gpio2r") == 0) {
-			printf("%d\n", get_gpio2(atoi(argv[2])));
+			printf("%d\n", get_gpio2(safe_atoi(argv[2])));
 		}
 #endif
 #ifndef HND_ROUTER
 		else if (strcmp(argv[1], "gpiod") == 0) {
-			if (argc>=4) gpio_dir(atoi(argv[2]), atoi(argv[3]));
+			if (argc>=4) gpio_dir(safe_atoi(argv[2]), safe_atoi(argv[3]));
 		}
 #endif
 #if defined(RTCONFIG_HND_ROUTER_AX_6756)
@@ -1406,12 +1332,12 @@ static int rctest_main(int argc, char *argv[])
 			set_action(on);
 		}
 		else if (strcmp(argv[1], "pwr_usb") == 0) {
-			set_pwr_usb(atoi(argv[2]));
+			set_pwr_usb(safe_atoi(argv[2]));
 			_dprintf("done.\n");
 		}
 #ifdef RT4GAC68U
 		else if (strcmp(argv[1], "pwr_modem") == 0) {
-			set_pwr_modem(atoi(argv[2]));
+			set_pwr_modem(safe_atoi(argv[2]));
 			_dprintf("done.\n");
 		}
 #endif
@@ -1434,12 +1360,12 @@ static int rctest_main(int argc, char *argv[])
 #endif
 #ifdef RTCONFIG_ASUSCTRL
 		else if (strcmp(argv[1], "asusctrl") == 0) {
-			printf("ignore=%d, en=%d, flag=(0x%x)\n", asus_ctrl_ignore(), asus_ctrl_en(atoi(argv[2])), nvram_get_hex("asusctrl_flags"));
+			printf("ignore=%d, en=%d, flag=(0x%x)\n", asus_ctrl_ignore(), asus_ctrl_en(safe_atoi(argv[2])), nvram_get_hex("asusctrl_flags"));
 		}
 #endif
 #ifdef RTCONFIG_BROOP
 		else if (strcmp(argv[1], "broop") == 0) {
-			int i, dtime = atoi(argv[2])?:10;
+			int i, dtime = safe_atoi(argv[2])?:10;
 
 			for(i=0; i<dtime; ++i) {
 				sleep(1);
@@ -1450,7 +1376,7 @@ static int rctest_main(int argc, char *argv[])
 #ifdef RTCONFIG_COMFW
 		else if (strcmp(argv[1], "dump_models") == 0) {
 			int i, cfd = 0;
-			cfd = argv[2]?atoi(argv[2]):0;
+			cfd = argv[2]?safe_atoi(argv[2]):0;
 
 			for(i=1; i<MODEL_MAX; ++i) {
 				_dprintf("%s: %d : %d\n", asus_models_str[i], i, cfd ? get_cf_id(i, NULL) : 0);
@@ -1469,7 +1395,7 @@ static int rctest_main(int argc, char *argv[])
 		else if (strcmp(argv[1], "cfid") == 0) {
 			_dprintf("modelid:%d, model's cfid=%d\n", get_model(), get_cf_id(get_model(), NULL));
 
-			int target = argv[2]? atoi(argv[2]):0;
+			int target = argv[2]? safe_atoi(argv[2]):0;
 
 			if(target)
 				_dprintf("chk target(%d)'s cfid=%d\n", target, get_cf_id(target, NULL));
@@ -1485,7 +1411,7 @@ static int rctest_main(int argc, char *argv[])
 			_dprintf("Chk txpwr_target_max w/ %s is %f .\n", wlif, max_txpwr);
 		}
 		else if (strcmp(argv[1], "txpwr_max_band") == 0) {
-			int unit = atoi(argv[2]);
+			int unit = safe_atoi(argv[2]);
 			double max_txpwr;
 
 			max_txpwr = (double)get_wifi_maxpower(unit);
@@ -2158,6 +2084,9 @@ static const applets_t applets[] = {
 #ifdef RTCONFIG_NORDVPN
 	{ "nordvpn",			nordvpn_main				},
 #endif
+#ifdef RTCONFIG_SURFSHARK
+	{ "surfshark",			surfshark_main				},
+#endif
 #endif
 #ifdef RTCONFIG_EAPOL
 	{ "wpa_cli",			wpacli_main			},
@@ -2353,6 +2282,9 @@ static const applets_t applets[] = {
 	{ "service",			service_main			},
 #ifdef RTCONFIG_SPEEDTEST
 	{ "speedtest",			speedtest_main			},
+#endif
+#if defined(RTCONFIG_OOKLA) || defined(RTCONFIG_OOKLA_LITE)
+	{ "ookla_quota_mon",		ookla_quota_mon_main		},
 #endif
 #if defined(RTCONFIG_BWDPI)
 	{ "bwdpi",			bwdpi_main			},
@@ -2896,7 +2828,7 @@ int main(int argc, char **argv)
 			char *prefix;
 			if (argv[1][0]=='\0' || argv[2][0]=='\0' || argv[3][0]=='\0')
 				return 0;
-			band = (unsigned char)atoi(argv[1]);
+			band = (unsigned char)safe_atoi(argv[1]);
 			if (band >= MAX_NR_WL_IF)
 				return 0;
 			if (!strncmp(argv[3], "NULL", 4))
@@ -2932,7 +2864,7 @@ int main(int argc, char **argv)
 	else if (!strcmp(base, "restart_usb")) {
 		int f_stop = 0;
 		if (argc == 2)
-			f_stop = atoi(argv[1]);
+			f_stop = safe_atoi(argv[1]);
 		printf("%s usb...\n", f_stop ? "stop" : "restart");
 		restart_usb(f_stop);
 		return 0;
@@ -3066,7 +2998,7 @@ int main(int argc, char **argv)
 		char chk_value[4];
 
 		if (f_read_string(PID_FILE, chk_value, 4) > 0
-				&& atoi(chk_value) != getpid()) {
+				&& safe_atoi(chk_value) != getpid()) {
 			_dprintf("Already running!\n");
 			return 0;
 		}
@@ -3081,7 +3013,7 @@ int main(int argc, char **argv)
 
 		strlcpy(chk_value, nvram_safe_get("apps_state_switch"), sizeof(chk_value));
 		if (strcmp(chk_value, "")) {
-			if (atoi(chk_value) != APPS_SWITCH_FINISHED && !pids("app_switch.sh")) {
+			if (safe_atoi(chk_value) != APPS_SWITCH_FINISHED && !pids("app_switch.sh")) {
 				_dprintf("Don't have the switch script.\n");
 				nvram_set("apps_state_switch", "");
 			}
@@ -3092,7 +3024,7 @@ int main(int argc, char **argv)
 
 		strlcpy(chk_value, nvram_safe_get("apps_state_install"), sizeof(chk_value));
 		if (strcmp(chk_value, "")) {
-			if (atoi(chk_value) != APPS_INSTALL_FINISHED && !pids("app_install.sh")) {
+			if (safe_atoi(chk_value) != APPS_INSTALL_FINISHED && !pids("app_install.sh")) {
 				_dprintf("Don't have the install script.\n");
 				nvram_set("apps_state_install", "");
 			}
@@ -3103,7 +3035,7 @@ int main(int argc, char **argv)
 
 		strlcpy(chk_value, nvram_safe_get("apps_state_upgrade"), sizeof(chk_value));
 		if (strcmp(chk_value, "")) {
-			if (atoi(chk_value) != APPS_UPGRADE_FINISHED && !pids("app_upgrade.sh")) {
+			if (safe_atoi(chk_value) != APPS_UPGRADE_FINISHED && !pids("app_upgrade.sh")) {
 				_dprintf("Don't have the upgrade script.\n");
 				nvram_set("apps_state_upgrade", "");
 			}
@@ -3114,7 +3046,7 @@ int main(int argc, char **argv)
 
 		strlcpy(chk_value, nvram_safe_get("apps_state_enable"), sizeof(chk_value));
 		if (strcmp(chk_value, "")) {
-			if (atoi(chk_value) != APPS_ENABLE_FINISHED && !pids("app_set_enabled.sh")) {
+			if (safe_atoi(chk_value) != APPS_ENABLE_FINISHED && !pids("app_set_enabled.sh")) {
 				_dprintf("Don't have the enable script.\n");
 				nvram_set("apps_state_enable", "");
 			}
@@ -3229,7 +3161,7 @@ int main(int argc, char **argv)
 			printf("Usage: gen_ralink_config [band] [is_iNIC]\n");
 			return 0;
 		}
-		return gen_ralink_config(atoi(argv[1]), atoi(argv[2]));
+		return gen_ralink_config(safe_atoi(argv[1]), safe_atoi(argv[2]));
 	}
 #endif
 #endif
@@ -3304,7 +3236,7 @@ int main(int argc, char **argv)
 	}
 #if defined(RTCONFIG_WLCSCAN_RSSI)
 	else if (!strcmp(base, "wlcscan_ssid_rssi")) {
-		return wlcscan_ssid_rssi(atoi(argv[1]), argv[2]);
+		return wlcscan_ssid_rssi(safe_atoi(argv[1]), argv[2]);
 	}
 #endif
 #ifdef RTCONFIG_QTN
@@ -3370,19 +3302,19 @@ int main(int argc, char **argv)
 		if (argc != 2)
 			return 0;
 
-		return setup_dnsmq(atoi(argv[1]));
+		return setup_dnsmq(safe_atoi(argv[1]));
 	}
 #endif
 	else if (!strcmp(base, "add_multi_routes")) {
 		if(argc == 2)
-			return add_multi_routes(atoi(argv[1]), -1);
+			return add_multi_routes(safe_atoi(argv[1]), -1);
 		else
 			return add_multi_routes(0, -1);
 	}
 	else if (!strcmp(base, "led_ctrl")) {
                 if(strcmp(argv[1], "?") == 0)
                         return dump_led_enum();
-		return do_led_ctrl(atoi(argv[1]), atoi(argv[2]));
+		return do_led_ctrl(safe_atoi(argv[1]), safe_atoi(argv[2]));
 	}
 	else if (!strcmp(base, "led_str_ctrl")) {
 		if(argc != 3){
@@ -3394,10 +3326,10 @@ int main(int argc, char **argv)
 		}
 
 		int led_id = get_led_id(argv[1]);
-		int onoff = atoi(argv[2]);
+		int onoff = safe_atoi(argv[2]);
 
 		printf("Switch %s(%d) %s...\n", argv[1], led_id, (onoff)?"on":"off");
-		return do_led_ctrl(led_id, atoi(argv[2]));
+		return do_led_ctrl(led_id, safe_atoi(argv[2]));
 	}
 #ifdef HND_ROUTER
 	else if (!strcmp(base, "hnd-erase")) {
@@ -3572,7 +3504,7 @@ int main(int argc, char **argv)
 		}
 
 		if (argc == 2)
-			modem_unit = atoi(argv[1]);
+			modem_unit = safe_atoi(argv[1]);
 		else
 			modem_unit = 0;
 
@@ -3735,8 +3667,8 @@ int main(int argc, char **argv)
 			printf("Usage: %s <wan unit>.\n", argv[0]);
 			return 0;
 		}
-		s46reset(atoi(argv[1]));
-		printf("WAN Unit:[%d] MAP nvarm is reset.\n", atoi(argv[1]));
+		s46reset(safe_atoi(argv[1]));
+		printf("WAN Unit:[%d] MAP nvarm is reset.\n", safe_atoi(argv[1]));
 		return 0;
 	}
 	else if (!strcmp(base, "mapcalc")) {
@@ -3898,30 +3830,30 @@ void exe_eu_wa_rr(void){
 	snprintf(cmd_cc_tmp,sizeof(cmd_cc_tmp),"wl -i %s country %s",ifname,tmp_country_cdoe);
 	snprintf(cmd_cc_ori,sizeof(cmd_cc_ori),"wl -i %s country %s",ifname,nvram_safe_get(ccode));
 
-	system(cmd_down);
+	safe_do_system(cmd_down);
 	//_dprintf("%s\n",cmd_down);
 	sleep(1);
-	system(cmd_cc_tmp);
+	safe_do_system(cmd_cc_tmp);
 	//_dprintf("%s\n",cmd_cc_tmp);
 	sleep(1);
-	system(cmd_up);
+	safe_do_system(cmd_up);
 	//_dprintf("%s\n",cmd_up);
 	sleep(1);
 
 	//_dprintf("%s\n",cmd_down);
-	system(cmd_down);
+	safe_do_system(cmd_down);
 	sleep(1);
 	//_dprintf("%s\n",cmd2);
-	system(cmd2);
+	safe_do_system(cmd2);
 	sleep(1);
 	//_dprintf("%s\n",cmd3);
-	system(cmd3);
+	safe_do_system(cmd3);
 	sleep(1);
 	//_dprintf("%s\n",cmd_cc_ori);
-	system(cmd_cc_ori);
+	safe_do_system(cmd_cc_ori);
 	sleep(1);	
 	//_dprintf("%s\n",cmd_up);
-	system(cmd_up);
+	safe_do_system(cmd_up);
 	sleep(1);
 	//_dprintf("%s\n",);
 	notify_rc("restart_acsd");

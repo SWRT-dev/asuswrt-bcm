@@ -2433,6 +2433,10 @@ config RTCONFIG_ASD
 	bool "RTCONFIG_ASD support"
 	default n
 
+config RTCONFIG_ASD_2_1
+	bool "RTCONFIG_ASD_2_1 support"
+	default n
+
 config RTCONFIG_LIVE_UPDATE_RSA
 	bool "RTCONFIG_LIVE_UPDATE_RSA support"
 	default n
@@ -2676,6 +2680,10 @@ config RTCONFIG_HMA
 
 config RTCONFIG_NORDVPN
 	bool "3rd party VPN NordVPN support"
+	default n
+
+config RTCONFIG_SURFSHARK
+	bool "3rd party VPN Surfshark VPN support account login"
 	default n
 
 config RTCONFIG_SPECIFIC_PPPOE
