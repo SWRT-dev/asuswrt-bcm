@@ -33,6 +33,8 @@
 |rt-ax55|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=386)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax82u_xd6|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 |rt-ax82u_xd6|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
+|xt8_v2|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=xt89)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
+|xt9|[![Build testing](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml/badge.svg?branch=xt89)](https://github.com/SWRT-dev/asuswrt-bcm/actions/workflows/github-actions.yml)|
 
 =======
 
@@ -163,6 +165,10 @@ sudo apt-get -y install build-essential asciidoc binutils bison bzip2 gawk gette
 	`git checkout gt6et12 && make gt10`
 
 	`git checkout rtax3000n && make rt-ax3000n`
+
+	`git checkout xt89 && make xt8_v2`
+
+	`git checkout xt89 && make xt8pro`
 
 	Build result will be produced to `asuswrt-bcm/release/src-rt-xxxxx/image` directory
 
