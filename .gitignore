@@ -1,5 +1,4 @@
 *~
-*.log
 key/*
 buildtools/privkey.pem
 release/src/router/httpd/pwenc.c
